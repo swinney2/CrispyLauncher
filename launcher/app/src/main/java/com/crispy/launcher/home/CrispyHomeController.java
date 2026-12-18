@@ -29,6 +29,9 @@ import com.crispy.launcher.games.GameEntry;
 import com.crispy.launcher.games.GameLibraryStore;
 import com.crispy.launcher.games.LemuroidLauncher;
 import com.crispy.launcher.games.RelativeTime;
+import com.crispy.launcher.search.CrispySearchActivity;
+import com.crispy.launcher.settings.CrispySettingsActivity;
+import com.crispy.launcher.settings.SettingsPrefsStore;
 import com.gathin.tvhome.R;
 
 import java.text.SimpleDateFormat;
@@ -57,6 +60,7 @@ public final class CrispyHomeController {
     private final Activity activity;
     private final AppPrefsStore appPrefs;
     private final GameLibraryStore gameStore;
+    private final SettingsPrefsStore settingsStore;
     private final View backdropTint;
     private final ViewGroup mainContent;
     private final TextView headerClock;
@@ -69,6 +73,7 @@ public final class CrispyHomeController {
     private final TaperedCarouselView carousel;
     private final AppContextMenuOverlay appContextMenu;
     private final GameContextMenuOverlay gameContextMenu;
+    private final WifiQuickPanelOverlay wifiQuickPanel;
 
     private final Typeface interRegular;
     private final Typeface interBold;
@@ -100,6 +105,7 @@ public final class CrispyHomeController {
         this.activity = activity;
         this.appPrefs = new AppPrefsStore(activity);
         this.gameStore = new GameLibraryStore(activity);
+        this.settingsStore = new SettingsPrefsStore(activity);
         activity.setContentView(R.layout.activity_crispy_home);
 
         backdropTint = activity.findViewById(R.id.crispy_backdrop_tint);
@@ -200,6 +206,8 @@ public final class CrispyHomeController {
             }
         });
 
+        wifiQuickPanel = new WifiQuickPanelOverlay(activity, modalOverlay, mainContent, () -> btnWifi.requestFocus());
+
         initRows();
         buildRowSwitcher();
         wireHeaderButtons();
@@ -220,8 +228,16 @@ public final class CrispyHomeController {
             activity.registerReceiver(clockReceiver, filter);
             clockReceiverRegistered = true;
         }
-        if (!appContextMenu.isShowing() && !gameContextMenu.isShowing() && !carousel.isReorderMode()) {
+        if (!appContextMenu.isShowing() && !gameContextMenu.isShowing()
+                && !wifiQuickPanel.isShowing() && !carousel.isReorderMode()) {
+            applyHeaderSettings();
+            buildRowSwitcher();
+            List<HomeRow> visible = settingsStore.getVisibleRows();
+            if (!visible.contains(activeRow)) {
+                activeRow = visible.get(0);
+            }
             reloadAllRowsPreservingSelection();
+            updateRowTabStyling();
         }
     }
 
@@ -238,6 +254,9 @@ public final class CrispyHomeController {
         }
         if (gameContextMenu.isShowing()) {
             gameContextMenu.dismiss();
+        }
+        if (wifiQuickPanel.isShowing()) {
+            wifiQuickPanel.dismiss();
         }
         if (carousel.isReorderMode()) {
             finishReorderMode();
@@ -262,6 +281,10 @@ public final class CrispyHomeController {
         }
         if (gameContextMenu.isShowing()) {
             gameContextMenu.dismiss();
+            return true;
+        }
+        if (wifiQuickPanel.isShowing()) {
+            wifiQuickPanel.dismiss();
             return true;
         }
         if (carousel.isReorderMode()) {
@@ -506,7 +529,8 @@ public final class CrispyHomeController {
         int padV = Math.round(6f * dp);
         int dotMargin = Math.round(6f * dp);
 
-        HomeRow[] rows = HomeRow.values();
+        List<HomeRow> visibleRows = settingsStore.getVisibleRows();
+        HomeRow[] rows = visibleRows.toArray(new HomeRow[0]);
         for (int i = 0; i < rows.length; i++) {
             final HomeRow row = rows[i];
             if (i > 0) {
@@ -581,10 +605,16 @@ public final class CrispyHomeController {
         btnSettings.setOnKeyListener(downToRowSwitcher);
 
         btnSearch.setOnClickListener(v ->
-                Toast.makeText(activity, R.string.crispy_search_coming_soon, Toast.LENGTH_SHORT).show());
+                activity.startActivity(new Intent(activity, CrispySearchActivity.class)));
 
-        btnWifi.setOnClickListener(v -> openSystemSettings(Settings.ACTION_WIFI_SETTINGS));
-        btnSettings.setOnClickListener(v -> openSystemSettings(Settings.ACTION_SETTINGS));
+        btnWifi.setOnClickListener(v -> wifiQuickPanel.show());
+        btnSettings.setOnClickListener(v ->
+                activity.startActivity(new Intent(activity, CrispySettingsActivity.class)));
+        applyHeaderSettings();
+    }
+
+    private void applyHeaderSettings() {
+        headerClock.setVisibility(settingsStore.isStatusBarShown() ? View.VISIBLE : View.INVISIBLE);
     }
 
     private void openSystemSettings(String action) {
@@ -669,13 +699,7 @@ public final class CrispyHomeController {
             savedRowIndex.put(activeRow, carousel.getSelectedIndex());
         }
         activeRow = row;
-
-        for (Map.Entry<HomeRow, TextView> entry : rowTabs.entrySet()) {
-            boolean isActive = entry.getKey() == activeRow;
-            TextView tab = entry.getValue();
-            tab.setTypeface(isActive ? interBold : interRegular);
-            tab.setTextColor(isActive ? colorTextPrimary : colorTextSecondary);
-        }
+        updateRowTabStyling();
 
         List<HomeItem> items = rowData.get(activeRow);
         int idx = savedRowIndex.containsKey(activeRow) ? savedRowIndex.get(activeRow) : 0;
@@ -683,6 +707,15 @@ public final class CrispyHomeController {
 
         if (!fromTabFocus && !carousel.hasFocus()) {
             carousel.requestFocus();
+        }
+    }
+
+    private void updateRowTabStyling() {
+        for (Map.Entry<HomeRow, TextView> entry : rowTabs.entrySet()) {
+            boolean isActive = entry.getKey() == activeRow;
+            TextView tab = entry.getValue();
+            tab.setTypeface(isActive ? interBold : interRegular);
+            tab.setTextColor(isActive ? colorTextPrimary : colorTextSecondary);
         }
     }
 

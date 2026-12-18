@@ -29,6 +29,8 @@
     <string name="crispy_view_details">View details</string>
     <string name="crispy_favorite">Favorite</string>
     <string name="crispy_favorited">Favorited</string>
+    <string name="crispy_network_settings">Network settings</string>
+    <string name="crispy_search_hint">Search apps and games…</string>
     <string name="inputs">Inputs</string>
     <string name="wifi">Wi-Fi</string>
     <string name="settings">Settings</string>
