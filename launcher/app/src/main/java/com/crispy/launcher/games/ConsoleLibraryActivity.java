@@ -25,6 +25,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.crispy.launcher.apps.AppPrefsStore;
+import com.crispy.launcher.home.GameContextMenuOverlay;
 import com.crispy.launcher.home.HomeItem;
 import com.crispy.launcher.home.TaperedCarouselView;
 import com.gathin.tvhome.R;
@@ -83,6 +84,7 @@ public final class ConsoleLibraryActivity extends Activity {
     private List<GameEntry> displayedGames = new ArrayList<>();
     private final List<TextView> azLetterViews = new ArrayList<>();
     private RomScanner activeScanner;
+    private GameContextMenuOverlay gameContextMenu;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -125,6 +127,36 @@ public final class ConsoleLibraryActivity extends Activity {
         consoleIcon.setImageResource(platform.iconRes);
         consoleName.setText(platform.displayName);
 
+        gameContextMenu = new GameContextMenuOverlay(this, overlayHost, mainContent, new GameContextMenuOverlay.Callback() {
+            @Override
+            public void onStartGame(GameEntry game) {
+                LemuroidLauncher.launchGame(ConsoleLibraryActivity.this, game, libraryStore);
+            }
+
+            @Override
+            public void onViewDetails(GameEntry game) {
+                Intent i = new Intent(ConsoleLibraryActivity.this, GameDetailsActivity.class);
+                i.putExtra(GameDetailsActivity.EXTRA_GAME_ID, game.id);
+                startActivity(i);
+            }
+
+            @Override
+            public void onToggleFavorite(GameEntry game) {
+                boolean nowFav = appPrefs.toggleFavoriteId(game.id);
+                Toast.makeText(
+                        ConsoleLibraryActivity.this,
+                        nowFav ? game.title + " added to favorites" : game.title + " removed from favorites",
+                        Toast.LENGTH_SHORT
+                ).show();
+                refreshLibrary(false);
+            }
+
+            @Override
+            public void onDismissed() {
+                carousel.requestFocus();
+            }
+        });
+
         wireHeaderControls();
         wireCarousel();
         refreshLibrary(true);
@@ -145,6 +177,10 @@ public final class ConsoleLibraryActivity extends Activity {
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_BACK) {
+            if (gameContextMenu != null && gameContextMenu.isShowing()) {
+                gameContextMenu.dismiss();
+                return true;
+            }
             if (overlayHost.getVisibility() == View.VISIBLE) {
                 if (activeScanner != null) {
                     activeScanner.cancel();
@@ -217,15 +253,10 @@ public final class ConsoleLibraryActivity extends Activity {
 
             @Override
             public void onContextMenu(HomeItem item) {
-                // Quick favorite toggle on long-press OK until Phase 5 adds the full Game Context Menu.
-                if (item == null) return;
-                boolean nowFav = appPrefs.toggleAppFavourite(item.id);
-                Toast.makeText(
-                        ConsoleLibraryActivity.this,
-                        nowFav ? item.title + " added to favorites" : item.title + " removed from favorites",
-                        Toast.LENGTH_SHORT
-                ).show();
-                refreshLibrary(false);
+                GameEntry game = findDisplayedGameById(item != null ? item.id : null);
+                if (game != null && gameContextMenu != null) {
+                    gameContextMenu.show(game, appPrefs.isFavoriteId(game.id));
+                }
             }
 
             @Override
@@ -267,9 +298,8 @@ public final class ConsoleLibraryActivity extends Activity {
         if (currentFilter == FilterMode.ALL) {
             displayedGames.addAll(allForConsole);
         } else if (currentFilter == FilterMode.FAVORITES) {
-            List<String> favs = appPrefs.getFavourites();
             for (GameEntry g : allForConsole) {
-                if (favs.contains(AppPrefsStore.appFavouriteId(g.id)) || favs.contains(g.id)) {
+                if (appPrefs.isFavoriteId(g.id)) {
                     displayedGames.add(g);
                 }
             }

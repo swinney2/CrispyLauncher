@@ -64,20 +64,30 @@ public final class AppPrefsStore {
 
     public boolean isAppFavourite(String packageName) {
         if (packageName == null) return false;
-        return getFavourites().contains(appFavouriteId(packageName));
+        return isFavoriteId(appFavouriteId(packageName));
     }
 
-    /** Toggles favourite state for an app and returns the new state (true = now favourited). */
+    public boolean isFavoriteId(String typedId) {
+        if (typedId == null || typedId.isEmpty()) return false;
+        return getFavourites().contains(typedId);
+    }
+
+    /** Toggles favorite state for an app and returns the new state (true = now favorited). */
     public boolean toggleAppFavourite(String packageName) {
         if (packageName == null || packageName.isEmpty()) return false;
-        String id = appFavouriteId(packageName);
+        return toggleFavoriteId(appFavouriteId(packageName));
+    }
+
+    /** Toggles favorite state for any typed ID (e.g. "app:..." or "game:..."). */
+    public boolean toggleFavoriteId(String typedId) {
+        if (typedId == null || typedId.isEmpty()) return false;
         List<String> favs = new ArrayList<>(getFavourites());
         boolean nowFav;
-        if (favs.contains(id)) {
-            favs.remove(id);
+        if (favs.contains(typedId)) {
+            favs.remove(typedId);
             nowFav = false;
         } else {
-            favs.add(id);
+            favs.add(typedId);
             nowFav = true;
         }
         prefs.edit().putString(KEY_FAVOURITES, encodeList(favs)).apply();

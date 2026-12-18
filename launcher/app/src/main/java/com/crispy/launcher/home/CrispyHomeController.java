@@ -24,8 +24,11 @@ import com.crispy.launcher.apps.AppCatalog;
 import com.crispy.launcher.apps.AppPrefsStore;
 import com.crispy.launcher.games.ConsoleLibraryActivity;
 import com.crispy.launcher.games.ConsolePlatform;
+import com.crispy.launcher.games.GameDetailsActivity;
 import com.crispy.launcher.games.GameEntry;
 import com.crispy.launcher.games.GameLibraryStore;
+import com.crispy.launcher.games.LemuroidLauncher;
+import com.crispy.launcher.games.RelativeTime;
 import com.gathin.tvhome.R;
 
 import java.text.SimpleDateFormat;
@@ -65,6 +68,7 @@ public final class CrispyHomeController {
     private final LinearLayout rowSwitcher;
     private final TaperedCarouselView carousel;
     private final AppContextMenuOverlay appContextMenu;
+    private final GameContextMenuOverlay gameContextMenu;
 
     private final Typeface interRegular;
     private final Typeface interBold;
@@ -165,6 +169,37 @@ public final class CrispyHomeController {
             }
         });
 
+        gameContextMenu = new GameContextMenuOverlay(activity, modalOverlay, mainContent, new GameContextMenuOverlay.Callback() {
+            @Override
+            public void onStartGame(GameEntry game) {
+                LemuroidLauncher.launchGame(activity, game, gameStore);
+                reloadGamesAndContinuePlaying();
+            }
+
+            @Override
+            public void onViewDetails(GameEntry game) {
+                Intent i = new Intent(activity, GameDetailsActivity.class);
+                i.putExtra(GameDetailsActivity.EXTRA_GAME_ID, game.id);
+                activity.startActivity(i);
+            }
+
+            @Override
+            public void onToggleFavorite(GameEntry game) {
+                boolean nowFav = appPrefs.toggleFavoriteId(game.id);
+                reloadAllRowsPreservingSelection();
+                Toast.makeText(
+                        activity,
+                        nowFav ? game.title + " added to favorites" : game.title + " removed from favorites",
+                        Toast.LENGTH_SHORT
+                ).show();
+            }
+
+            @Override
+            public void onDismissed() {
+                carousel.requestFocus();
+            }
+        });
+
         initRows();
         buildRowSwitcher();
         wireHeaderButtons();
@@ -185,11 +220,8 @@ public final class CrispyHomeController {
             activity.registerReceiver(clockReceiver, filter);
             clockReceiverRegistered = true;
         }
-        if (!appContextMenu.isShowing() && !carousel.isReorderMode()) {
-            HomeItem current = (activeRow == HomeRow.APPS || activeRow == HomeRow.FAVOURITES)
-                    ? carousel.getSelectedItem() : null;
-            reloadAppsAndFavorites(current != null ? current.packageName : null);
-            reloadGamesRow();
+        if (!appContextMenu.isShowing() && !gameContextMenu.isShowing() && !carousel.isReorderMode()) {
+            reloadAllRowsPreservingSelection();
         }
     }
 
@@ -203,6 +235,9 @@ public final class CrispyHomeController {
     public void onNewIntent() {
         if (appContextMenu.isShowing()) {
             appContextMenu.dismiss();
+        }
+        if (gameContextMenu.isShowing()) {
+            gameContextMenu.dismiss();
         }
         if (carousel.isReorderMode()) {
             finishReorderMode();
@@ -225,6 +260,10 @@ public final class CrispyHomeController {
             appContextMenu.dismiss();
             return true;
         }
+        if (gameContextMenu.isShowing()) {
+            gameContextMenu.dismiss();
+            return true;
+        }
         if (carousel.isReorderMode()) {
             finishReorderMode();
             return true;
@@ -241,22 +280,118 @@ public final class CrispyHomeController {
         savedRowIndex.put(HomeRow.APPS, 0);
         rowData.put(HomeRow.GAMES, buildConsoleItems());
         savedRowIndex.put(HomeRow.GAMES, 2); // Start centered on SNES, matching Screen 02
-        rowData.put(HomeRow.FAVOURITES, AppCatalog.loadFavoriteApps(activity, appPrefs));
+        rowData.put(HomeRow.CONTINUE_PLAYING, buildContinuePlayingItems());
+        savedRowIndex.put(HomeRow.CONTINUE_PLAYING, 0);
+        rowData.put(HomeRow.FAVOURITES, buildMixedFavoriteItems());
         savedRowIndex.put(HomeRow.FAVOURITES, 0);
 
-        // Other 2 rows stay honest until their dedicated phases (never fake progress or resume).
+        // Continue Watching stays honest until Phase 7 probes Nuvio's Watch Next rows.
         rowData.put(HomeRow.CONTINUE_WATCHING, new ArrayList<>());
-        rowData.put(HomeRow.CONTINUE_PLAYING, new ArrayList<>());
     }
 
-    private void reloadGamesRow() {
+    private void reloadAllRowsPreservingSelection() {
+        HomeItem cur = carousel.getSelectedItem();
+        String focusId = cur != null ? cur.id : null;
+
+        List<HomeItem> apps = AppCatalog.loadVisibleApps(activity, appPrefs);
+        rowData.put(HomeRow.APPS, apps);
+        savedRowIndex.put(HomeRow.APPS, findItemIdIndex(apps, focusId, savedRowIndex.getOrDefault(HomeRow.APPS, 0)));
+
         List<HomeItem> consoles = buildConsoleItems();
         rowData.put(HomeRow.GAMES, consoles);
-        if (activeRow == HomeRow.GAMES) {
-            int idx = savedRowIndex.getOrDefault(HomeRow.GAMES, 2);
-            idx = Math.max(0, Math.min(idx, Math.max(0, consoles.size() - 1)));
-            carousel.setItems(consoles, idx, HomeRow.GAMES.emptyHint);
+        savedRowIndex.put(HomeRow.GAMES, findItemIdIndex(consoles, focusId, savedRowIndex.getOrDefault(HomeRow.GAMES, 2)));
+
+        List<HomeItem> playing = buildContinuePlayingItems();
+        rowData.put(HomeRow.CONTINUE_PLAYING, playing);
+        savedRowIndex.put(HomeRow.CONTINUE_PLAYING, findItemIdIndex(playing, focusId, savedRowIndex.getOrDefault(HomeRow.CONTINUE_PLAYING, 0)));
+
+        List<HomeItem> favs = buildMixedFavoriteItems();
+        rowData.put(HomeRow.FAVOURITES, favs);
+        savedRowIndex.put(HomeRow.FAVOURITES, findItemIdIndex(favs, focusId, savedRowIndex.getOrDefault(HomeRow.FAVOURITES, 0)));
+
+        List<HomeItem> currentList = rowData.get(activeRow);
+        int idx = savedRowIndex.getOrDefault(activeRow, 0);
+        carousel.setItems(currentList, idx, activeRow.emptyHint);
+    }
+
+    private void reloadGamesAndContinuePlaying() {
+        rowData.put(HomeRow.GAMES, buildConsoleItems());
+        rowData.put(HomeRow.CONTINUE_PLAYING, buildContinuePlayingItems());
+        if (activeRow == HomeRow.GAMES || activeRow == HomeRow.CONTINUE_PLAYING) {
+            List<HomeItem> list = rowData.get(activeRow);
+            int idx = savedRowIndex.getOrDefault(activeRow, 0);
+            carousel.setItems(list, idx, activeRow.emptyHint);
         }
+    }
+
+    private List<HomeItem> buildContinuePlayingItems() {
+        List<GameEntry> recent = gameStore.getRecentlyPlayedGames();
+        List<HomeItem> out = new ArrayList<>(recent.size());
+        long now = System.currentTimeMillis();
+        for (GameEntry g : recent) {
+            String subtitle = g.platform.displayName + " \u00B7 " + RelativeTime.formatLastPlayed(g.lastPlayedMs, now);
+            out.add(new HomeItem(
+                    g.id,
+                    HomeItem.Kind.GAME,
+                    g.title,
+                    subtitle,
+                    null,
+                    activity.getDrawable(g.platform.iconRes),
+                    g.platform.backdropTint
+            ));
+        }
+        return out;
+    }
+
+    private List<HomeItem> buildMixedFavoriteItems() {
+        List<String> favIds = appPrefs.getFavourites();
+        if (favIds.isEmpty()) return new ArrayList<>();
+
+        Map<String, HomeItem> appItemsById = new java.util.HashMap<>();
+        for (HomeItem appItem : AppCatalog.loadFavoriteApps(activity, appPrefs)) {
+            appItemsById.put(appItem.id, appItem);
+        }
+        Map<String, GameEntry> gamesById = new java.util.HashMap<>();
+        for (GameEntry g : gameStore.getAllGames()) {
+            gamesById.put(g.id, g);
+        }
+
+        long now = System.currentTimeMillis();
+        List<HomeItem> mixed = new ArrayList<>();
+        for (String id : favIds) {
+            if (id == null) continue;
+            if (id.startsWith("app:")) {
+                HomeItem app = appItemsById.get(id);
+                if (app != null) mixed.add(app);
+            } else if (id.startsWith("game:")) {
+                GameEntry g = gamesById.get(id);
+                if (g != null) {
+                    String subtitle = g.lastPlayedMs > 0L
+                            ? g.platform.displayName + " \u00B7 " + RelativeTime.formatLastPlayed(g.lastPlayedMs, now)
+                            : g.platform.displayName + " \u00B7 Favorite";
+                    mixed.add(new HomeItem(
+                            g.id,
+                            HomeItem.Kind.GAME,
+                            g.title,
+                            subtitle,
+                            null,
+                            activity.getDrawable(g.platform.iconRes),
+                            g.platform.backdropTint
+                    ));
+                }
+            }
+        }
+        return mixed;
+    }
+
+    private static int findItemIdIndex(List<HomeItem> list, String id, int fallback) {
+        if (list == null || list.isEmpty()) return 0;
+        if (id != null) {
+            for (int i = 0; i < list.size(); i++) {
+                if (id.equals(list.get(i).id)) return i;
+            }
+        }
+        return Math.max(0, Math.min(fallback, list.size() - 1));
     }
 
     private List<HomeItem> buildConsoleItems() {
@@ -314,7 +449,7 @@ public final class CrispyHomeController {
         int appIdx = findPackageIndex(apps, focusPackage, savedRowIndex.getOrDefault(HomeRow.APPS, 0));
         savedRowIndex.put(HomeRow.APPS, appIdx);
 
-        List<HomeItem> favs = AppCatalog.loadFavoriteApps(activity, appPrefs);
+        List<HomeItem> favs = buildMixedFavoriteItems();
         rowData.put(HomeRow.FAVOURITES, favs);
         int favIdx = findPackageIndex(favs, focusPackage, savedRowIndex.getOrDefault(HomeRow.FAVOURITES, 0));
         savedRowIndex.put(HomeRow.FAVOURITES, favIdx);
@@ -492,9 +627,16 @@ public final class CrispyHomeController {
 
             @Override
             public void onContextMenu(HomeItem item) {
-                if (item == null || item.kind != HomeItem.Kind.APP || item.packageName == null) return;
-                boolean isFav = appPrefs.isAppFavourite(item.packageName);
-                appContextMenu.show(item, isFav, canOpenAppInfo(item.packageName));
+                if (item == null) return;
+                if (item.kind == HomeItem.Kind.APP && item.packageName != null) {
+                    boolean isFav = appPrefs.isAppFavourite(item.packageName);
+                    appContextMenu.show(item, isFav, canOpenAppInfo(item.packageName));
+                } else if (item.kind == HomeItem.Kind.GAME) {
+                    GameEntry game = findGameById(item.id);
+                    if (game != null) {
+                        gameContextMenu.show(game, appPrefs.isFavoriteId(game.id));
+                    }
+                }
             }
 
             @Override
@@ -580,6 +722,14 @@ public final class CrispyHomeController {
             activity.startActivity(intent);
             return;
         }
+        if (item.kind == HomeItem.Kind.GAME) {
+            GameEntry game = findGameById(item.id);
+            if (game != null) {
+                LemuroidLauncher.launchGame(activity, game, gameStore);
+                reloadGamesAndContinuePlaying();
+            }
+            return;
+        }
         if (item.kind != HomeItem.Kind.APP || item.packageName == null) return;
         PackageManager pm = activity.getPackageManager();
         Intent launch = pm.getLeanbackLaunchIntentForPackage(item.packageName);
@@ -592,6 +742,14 @@ public final class CrispyHomeController {
         } else {
             Toast.makeText(activity, item.title + " is not installed", Toast.LENGTH_SHORT).show();
         }
+    }
+
+    private GameEntry findGameById(String id) {
+        if (id == null) return null;
+        for (GameEntry g : gameStore.getAllGames()) {
+            if (id.equals(g.id)) return g;
+        }
+        return null;
     }
 
     private void updateClock() {

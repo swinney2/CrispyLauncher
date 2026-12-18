@@ -9,6 +9,8 @@ public final class HomeItem {
     public enum Kind {
         APP,
         CONSOLE,
+        GAME,
+        MEDIA,
         PLACEHOLDER
     }
 

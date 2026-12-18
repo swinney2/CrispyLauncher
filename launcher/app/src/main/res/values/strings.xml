@@ -25,6 +25,10 @@
     <string name="crispy_scan_complete">Scan complete</string>
     <string name="crispy_scan_cancelled">Scan canceled</string>
     <string name="crispy_done">Done</string>
+    <string name="crispy_start_game">Start game</string>
+    <string name="crispy_view_details">View details</string>
+    <string name="crispy_favorite">Favorite</string>
+    <string name="crispy_favorited">Favorited</string>
     <string name="inputs">Inputs</string>
     <string name="wifi">Wi-Fi</string>
     <string name="settings">Settings</string>
