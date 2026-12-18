@@ -334,6 +334,15 @@ public final class CrispySettingsActivity extends Activity {
                     settingsStore.setStatusBarShown(!settingsStore.isStatusBarShown());
                     selectSection(Section.APPEARANCE);
                 }, null);
+
+        addValueRow("Live backdrop preview", "\u203A", true,
+                () -> {
+                    Intent preview = new Intent(this, com.gathin.tvhome.MainActivity.class);
+                    preview.putExtra(com.gathin.tvhome.MainActivity.EXTRA_OPEN_BACKDROP_PREVIEW, true);
+                    preview.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                    startActivity(preview);
+                    finish();
+                }, null);
     }
 
     // ---- Section 2: Home screen row order & visibility (Screen 11) -------------------------------

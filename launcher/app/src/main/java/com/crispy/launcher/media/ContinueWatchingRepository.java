@@ -133,7 +133,8 @@ public final class ContinueWatchingRepository {
 
         float progress = computeVerifiedProgress(posMs, durMs);
         String subtitle = buildSubtitle(season, episode, episodeTitle, posMs, durMs, pkg);
-        String stableId = "media:" + prefix + ":" + (pkg != null ? pkg : "") + ":" + rowId;
+        String dedupeKey = (pkg != null ? pkg : "") + ":" + title.toLowerCase(Locale.ROOT);
+        String stableId = "media:" + dedupeKey;
 
         return new ContinueWatchingItem(stableId, pkg, title, subtitle, poster, intentUri, progress, engagementMs);
     }

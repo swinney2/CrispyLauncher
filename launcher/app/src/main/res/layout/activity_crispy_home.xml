@@ -7,12 +7,20 @@
     android:clipChildren="false"
     android:clipToPadding="false">
 
-    <!-- Dimmed focused-item backdrop (matte tint layer in Phase 2; artwork + single cached blur in later phases) -->
+    <!-- Dimmed focused-item backdrop: tinted base + single cached blurred artwork + darkening scrim -->
     <View
         android:id="@+id/crispy_backdrop_tint"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:background="@color/crispy_color_bg" />
+
+    <ImageView
+        android:id="@+id/crispy_backdrop_image"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:alpha="0"
+        android:contentDescription="@null"
+        android:scaleType="centerCrop" />
 
     <View
         android:id="@+id/crispy_backdrop_scrim"

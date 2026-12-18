@@ -17,6 +17,7 @@ public class MainActivity extends Activity {
 
     static final String ACTION_LAUNCHER_SETTINGS = "com.gathin.tvhome.action.LAUNCHER_SETTINGS";
     static final String ACTION_VIEW_INPUTS = "com.android.tv.action.VIEW_INPUTS";
+    public static final String EXTRA_OPEN_BACKDROP_PREVIEW = "crispy_open_backdrop_preview";
     static int COLUMNS = 4;
 
     private CrispyHomeController homeController;
@@ -53,7 +54,11 @@ public class MainActivity extends Activity {
         super.onNewIntent(intent);
         setIntent(intent);
         if (homeController != null) {
-            homeController.onNewIntent();
+            if (intent != null && intent.getBooleanExtra(EXTRA_OPEN_BACKDROP_PREVIEW, false)) {
+                homeController.openBackdropPreview();
+            } else {
+                homeController.onNewIntent();
+            }
         }
     }
 

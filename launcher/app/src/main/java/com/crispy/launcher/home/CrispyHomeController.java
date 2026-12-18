@@ -16,6 +16,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -29,6 +30,7 @@ import com.crispy.launcher.games.GameEntry;
 import com.crispy.launcher.games.GameLibraryStore;
 import com.crispy.launcher.games.LemuroidLauncher;
 import com.crispy.launcher.games.RelativeTime;
+import com.crispy.launcher.media.BackdropBlurRenderer;
 import com.crispy.launcher.media.ContinueWatchingItem;
 import com.crispy.launcher.media.ContinueWatchingRepository;
 import com.crispy.launcher.media.ImageArtCache;
@@ -65,6 +67,7 @@ public final class CrispyHomeController {
     private final GameLibraryStore gameStore;
     private final SettingsPrefsStore settingsStore;
     private final View backdropTint;
+    private final ImageView backdropImage;
     private final ViewGroup mainContent;
     private final TextView headerClock;
     private final ImageButton btnSearch;
@@ -77,6 +80,8 @@ public final class CrispyHomeController {
     private final AppContextMenuOverlay appContextMenu;
     private final GameContextMenuOverlay gameContextMenu;
     private final WifiQuickPanelOverlay wifiQuickPanel;
+    private final BackdropCustomizeOverlay backdropOverlay;
+    private String pendingBackdropKey = "";
 
     private final Typeface interRegular;
     private final Typeface interBold;
@@ -112,6 +117,7 @@ public final class CrispyHomeController {
         activity.setContentView(R.layout.activity_crispy_home);
 
         backdropTint = activity.findViewById(R.id.crispy_backdrop_tint);
+        backdropImage = activity.findViewById(R.id.crispy_backdrop_image);
         mainContent = activity.findViewById(R.id.crispy_content);
         headerClock = activity.findViewById(R.id.crispy_header_clock);
         btnSearch = activity.findViewById(R.id.crispy_btn_search);
@@ -210,6 +216,19 @@ public final class CrispyHomeController {
         });
 
         wifiQuickPanel = new WifiQuickPanelOverlay(activity, modalOverlay, mainContent, () -> btnWifi.requestFocus());
+        backdropOverlay = new BackdropCustomizeOverlay(activity, modalOverlay, mainContent, settingsStore,
+                new BackdropCustomizeOverlay.Callback() {
+                    @Override
+                    public void onAppearanceChanged() {
+                        applyAppearanceSettings();
+                        updateHeroAndBackdrop(carousel.getSelectedItem());
+                    }
+
+                    @Override
+                    public void onDismissed() {
+                        carousel.requestFocus();
+                    }
+                });
 
         initRows();
         buildRowSwitcher();
@@ -232,8 +251,9 @@ public final class CrispyHomeController {
             clockReceiverRegistered = true;
         }
         if (!appContextMenu.isShowing() && !gameContextMenu.isShowing()
-                && !wifiQuickPanel.isShowing() && !carousel.isReorderMode()) {
+                && !wifiQuickPanel.isShowing() && !backdropOverlay.isShowing() && !carousel.isReorderMode()) {
             applyHeaderSettings();
+            applyAppearanceSettings();
             buildRowSwitcher();
             List<HomeRow> visible = settingsStore.getVisibleRows();
             if (!visible.contains(activeRow)) {
@@ -260,6 +280,9 @@ public final class CrispyHomeController {
         }
         if (wifiQuickPanel.isShowing()) {
             wifiQuickPanel.dismiss();
+        }
+        if (backdropOverlay.isShowing()) {
+            backdropOverlay.dismiss();
         }
         if (carousel.isReorderMode()) {
             finishReorderMode();
@@ -288,6 +311,10 @@ public final class CrispyHomeController {
         }
         if (wifiQuickPanel.isShowing()) {
             wifiQuickPanel.dismiss();
+            return true;
+        }
+        if (backdropOverlay.isShowing()) {
+            backdropOverlay.dismiss();
             return true;
         }
         if (carousel.isReorderMode()) {
@@ -654,8 +681,25 @@ public final class CrispyHomeController {
         applyHeaderSettings();
     }
 
+    public void openBackdropPreview() {
+        applyAppearanceSettings();
+        backdropOverlay.show();
+    }
+
     private void applyHeaderSettings() {
         headerClock.setVisibility(settingsStore.isStatusBarShown() ? View.VISIBLE : View.INVISIBLE);
+    }
+
+    private void applyAppearanceSettings() {
+        if (settingsStore.isFrostedGlassEnabled()) {
+            // Surface opacity 0..100% maps to subtle translucent charcoal tint (0.28..1.00)
+            // while text, icons, focus outlines, and artwork stay 100% opaque.
+            float frac = 0.28f + 0.72f * (settingsStore.getSurfaceOpacity() / 100f);
+            carousel.setSurfaceOpacityFraction(frac);
+        } else {
+            // Matte fallback: fully opaque charcoal surfaces.
+            carousel.setSurfaceOpacityFraction(1.0f);
+        }
     }
 
     private void openSystemSettings(String action) {
@@ -773,7 +817,26 @@ public final class CrispyHomeController {
                 : item.title;
         heroTitle.setText(heroName);
         heroSubtitle.setText(carousel.isReorderMode() ? REORDER_HINT : item.subtitle);
-        animateBackdropColor(item.backdropTintColor);
+        animateBackdropColor(settingsStore.isBackdropEnabled() ? item.backdropTintColor : defaultBackdropColor);
+        updateBackdropArtwork(item);
+    }
+
+    private void updateBackdropArtwork(HomeItem item) {
+        if (item == null || !settingsStore.isBackdropEnabled()
+                || item.artworkBitmap == null || item.artworkBitmap.isRecycled()) {
+            pendingBackdropKey = "";
+            backdropImage.animate().alpha(0f).setDuration(BACKDROP_FADE_MS).start();
+            return;
+        }
+        int radius = settingsStore.getBackdropBlur().radius;
+        float targetAlpha = Math.max(0.05f, Math.min(1f, settingsStore.getBackdropBrightness() / 100f));
+        String expectedKey = (item.artworkUri != null ? item.artworkUri : item.id) + "@r" + radius;
+        pendingBackdropKey = expectedKey;
+        BackdropBlurRenderer.render(item.artworkUri, item.artworkBitmap, radius, (key, blurred) -> {
+            if (!expectedKey.equals(pendingBackdropKey)) return;
+            backdropImage.setImageBitmap(blurred);
+            backdropImage.animate().alpha(targetAlpha).setDuration(BACKDROP_FADE_MS).start();
+        });
     }
 
     private void animateBackdropColor(int targetColor) {
