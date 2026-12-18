@@ -1,0 +1,134 @@
+package com.crispy.launcher.games;
+
+import com.gathin.tvhome.R;
+
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Supported retro consoles matching the definitive icon sheet (reference 17)
+ * and RetroArch 64-bit Android core filenames.
+ */
+public enum ConsolePlatform {
+    SNES(
+            "snes",
+            "Super Nintendo",
+            "SNES",
+            R.drawable.ic_console_snes,
+            0xFF131924,
+            "snes9x_libretro_android.so",
+            Arrays.asList("sfc", "smc", "fig", "swc")
+    ),
+    NES(
+            "nes",
+            "NES",
+            "NES",
+            R.drawable.ic_console_nes,
+            0xFF1E1417,
+            "fceumm_libretro_android.so",
+            Arrays.asList("nes", "unf", "fds")
+    ),
+    N64(
+            "n64",
+            "Nintendo 64",
+            "Nintendo 64",
+            R.drawable.ic_console_n64,
+            0xFF141D18,
+            "mupen64plus_next_gles3_libretro_android.so",
+            Arrays.asList("z64", "n64", "v64")
+    ),
+    PSX(
+            "psx",
+            "PlayStation",
+            "PlayStation",
+            R.drawable.ic_console_psx,
+            0xFF141724,
+            "pcsx_rearmed_libretro_android.so",
+            Arrays.asList("chd", "pbp", "cue", "m3u")
+    ),
+    GBA(
+            "gba",
+            "Game Boy Advance",
+            "Game Boy Advance",
+            R.drawable.ic_console_gba,
+            0xFF181424,
+            "mgba_libretro_android.so",
+            Arrays.asList("gba", "gb", "gbc")
+    );
+
+    public final String id;
+    public final String displayName;
+    public final String shortLabel;
+    public final int iconRes;
+    public final int backdropTint;
+    public final String retroArchCore;
+    public final List<String> extensions;
+
+    ConsolePlatform(
+            String id,
+            String displayName,
+            String shortLabel,
+            int iconRes,
+            int backdropTint,
+            String retroArchCore,
+            List<String> extensions
+    ) {
+        this.id = id;
+        this.displayName = displayName;
+        this.shortLabel = shortLabel;
+        this.iconRes = iconRes;
+        this.backdropTint = backdropTint;
+        this.retroArchCore = retroArchCore;
+        this.extensions = Collections.unmodifiableList(extensions);
+    }
+
+    public static ConsolePlatform fromId(String id) {
+        if (id == null) return null;
+        for (ConsolePlatform p : values()) {
+            if (p.id.equals(id)) return p;
+        }
+        return null;
+    }
+
+    public static String extensionOf(String filename) {
+        if (filename == null) return "";
+        int dot = filename.lastIndexOf('.');
+        if (dot < 0 || dot == filename.length() - 1) return "";
+        return filename.substring(dot + 1).toLowerCase(Locale.ROOT);
+    }
+
+    public static ConsolePlatform detectByExtension(String filename) {
+        String ext = extensionOf(filename);
+        if (ext.isEmpty()) return null;
+        for (ConsolePlatform p : values()) {
+            if (p.extensions.contains(ext)) return p;
+        }
+        return null;
+    }
+
+    /** Archives like .zip/.7z/.rar are ambiguous and queued for review rather than auto-assigned. */
+    public static boolean isAmbiguousArchive(String filename) {
+        String ext = extensionOf(filename);
+        return "zip".equals(ext) || "7z".equals(ext) || "rar".equals(ext) || "bin".equals(ext) || "iso".equals(ext);
+    }
+
+    /**
+     * Clean a ROM filename into a readable display title:
+     * "Super Mario World (USA).sfc" -> "Super Mario World"
+     * "Pokemon - Emerald Version (USA, Europe).gba" -> "Pokemon - Emerald Version"
+     */
+    public static String cleanGameTitle(String filename) {
+        if (filename == null || filename.isEmpty()) return "";
+        int dot = filename.lastIndexOf('.');
+        String base = dot > 0 ? filename.substring(0, dot) : filename;
+        // Strip trailing parenthetical/bracketed region, revision, or version tags
+        String cleaned = base.replaceAll("\\s*\\([^)]*\\)", "")
+                .replaceAll("\\s*\\[[^]]*\\]", "")
+                .replace('_', ' ')
+                .replaceAll("\\s+", " ")
+                .trim();
+        return cleaned.isEmpty() ? base.trim() : cleaned;
+    }
+}

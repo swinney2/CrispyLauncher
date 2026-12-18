@@ -2,4 +2,4 @@
 <!-- Preserve dynamically resolved Inter fonts (loaded via UiFont / string refs) and Phase 1
      foundation drawables/tokens under shrinkResources=true. -->
 <resources xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@font/inter,@font/inter_regular,@font/inter_bold,@drawable/ic_brand_*,@drawable/ic_crispy_*,@drawable/crispy_*" />
+    tools:keep="@font/inter,@font/inter_regular,@font/inter_bold,@drawable/ic_brand_*,@drawable/ic_crispy_*,@drawable/ic_console_*,@drawable/crispy_*" />

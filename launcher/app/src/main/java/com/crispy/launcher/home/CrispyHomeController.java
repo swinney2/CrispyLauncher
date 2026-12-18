@@ -22,6 +22,10 @@ import android.widget.Toast;
 
 import com.crispy.launcher.apps.AppCatalog;
 import com.crispy.launcher.apps.AppPrefsStore;
+import com.crispy.launcher.games.ConsoleLibraryActivity;
+import com.crispy.launcher.games.ConsolePlatform;
+import com.crispy.launcher.games.GameEntry;
+import com.crispy.launcher.games.GameLibraryStore;
 import com.gathin.tvhome.R;
 
 import java.text.SimpleDateFormat;
@@ -49,6 +53,7 @@ public final class CrispyHomeController {
 
     private final Activity activity;
     private final AppPrefsStore appPrefs;
+    private final GameLibraryStore gameStore;
     private final View backdropTint;
     private final ViewGroup mainContent;
     private final TextView headerClock;
@@ -90,6 +95,7 @@ public final class CrispyHomeController {
     public CrispyHomeController(Activity activity) {
         this.activity = activity;
         this.appPrefs = new AppPrefsStore(activity);
+        this.gameStore = new GameLibraryStore(activity);
         activity.setContentView(R.layout.activity_crispy_home);
 
         backdropTint = activity.findViewById(R.id.crispy_backdrop_tint);
@@ -183,6 +189,7 @@ public final class CrispyHomeController {
             HomeItem current = (activeRow == HomeRow.APPS || activeRow == HomeRow.FAVOURITES)
                     ? carousel.getSelectedItem() : null;
             reloadAppsAndFavorites(current != null ? current.packageName : null);
+            reloadGamesRow();
         }
     }
 
@@ -232,13 +239,72 @@ public final class CrispyHomeController {
     private void initRows() {
         rowData.put(HomeRow.APPS, AppCatalog.loadVisibleApps(activity, appPrefs));
         savedRowIndex.put(HomeRow.APPS, 0);
+        rowData.put(HomeRow.GAMES, buildConsoleItems());
+        savedRowIndex.put(HomeRow.GAMES, 2); // Start centered on SNES, matching Screen 02
         rowData.put(HomeRow.FAVOURITES, AppCatalog.loadFavoriteApps(activity, appPrefs));
         savedRowIndex.put(HomeRow.FAVOURITES, 0);
 
-        // Other 3 rows stay honest until their dedicated phases (never fake progress or resume).
+        // Other 2 rows stay honest until their dedicated phases (never fake progress or resume).
         rowData.put(HomeRow.CONTINUE_WATCHING, new ArrayList<>());
-        rowData.put(HomeRow.GAMES, new ArrayList<>());
         rowData.put(HomeRow.CONTINUE_PLAYING, new ArrayList<>());
+    }
+
+    private void reloadGamesRow() {
+        List<HomeItem> consoles = buildConsoleItems();
+        rowData.put(HomeRow.GAMES, consoles);
+        if (activeRow == HomeRow.GAMES) {
+            int idx = savedRowIndex.getOrDefault(HomeRow.GAMES, 2);
+            idx = Math.max(0, Math.min(idx, Math.max(0, consoles.size() - 1)));
+            carousel.setItems(consoles, idx, HomeRow.GAMES.emptyHint);
+        }
+    }
+
+    private List<HomeItem> buildConsoleItems() {
+        // Order matches Screen 02: PlayStation, NES, SNES (center), Nintendo 64, Game Boy Advance
+        ConsolePlatform[] order = {
+                ConsolePlatform.PSX,
+                ConsolePlatform.NES,
+                ConsolePlatform.SNES,
+                ConsolePlatform.N64,
+                ConsolePlatform.GBA
+        };
+        List<String> favs = appPrefs.getFavourites();
+        List<HomeItem> list = new ArrayList<>(order.length);
+        for (ConsolePlatform p : order) {
+            List<GameEntry> games = gameStore.getGamesForPlatform(p);
+            int count = games.size();
+            int favCount = 0;
+            for (GameEntry g : games) {
+                if (favs.contains(AppPrefsStore.appFavouriteId(g.id)) || favs.contains(g.id)) {
+                    favCount++;
+                }
+            }
+            GameEntry lastPlayed = gameStore.getLastPlayedForPlatform(p);
+            String subtitle;
+            if (count == 0) {
+                subtitle = "No games yet \u00B7 Press OK to add a game folder";
+            } else {
+                StringBuilder sb = new StringBuilder();
+                sb.append(count).append(count == 1 ? " game" : " games");
+                if (favCount > 0) {
+                    sb.append(" \u00B7 ").append(favCount).append(favCount == 1 ? " favorite" : " favorites");
+                }
+                if (lastPlayed != null) {
+                    sb.append(" \u00B7 Last played: ").append(lastPlayed.title);
+                }
+                subtitle = sb.toString();
+            }
+            list.add(new HomeItem(
+                    p.id,
+                    HomeItem.Kind.CONSOLE,
+                    p.shortLabel,
+                    subtitle,
+                    p.displayName,
+                    activity.getDrawable(p.iconRes),
+                    p.backdropTint
+            ));
+        }
+        return list;
     }
 
     private void reloadAppsAndFavorites(String focusPackage) {
@@ -485,7 +551,11 @@ public final class CrispyHomeController {
             animateBackdropColor(defaultBackdropColor);
             return;
         }
-        heroTitle.setText(item.title);
+        // For console cards, show full platform name in hero (e.g. "Super Nintendo") while card shows shortLabel ("SNES").
+        String heroName = (item.kind == HomeItem.Kind.CONSOLE && item.packageName != null)
+                ? item.packageName
+                : item.title;
+        heroTitle.setText(heroName);
         heroSubtitle.setText(carousel.isReorderMode() ? REORDER_HINT : item.subtitle);
         animateBackdropColor(item.backdropTintColor);
     }
@@ -503,7 +573,14 @@ public final class CrispyHomeController {
     }
 
     private void launchItem(HomeItem item) {
-        if (item == null || item.kind != HomeItem.Kind.APP || item.packageName == null) return;
+        if (item == null) return;
+        if (item.kind == HomeItem.Kind.CONSOLE) {
+            Intent intent = new Intent(activity, ConsoleLibraryActivity.class);
+            intent.putExtra(ConsoleLibraryActivity.EXTRA_PLATFORM_ID, item.id);
+            activity.startActivity(intent);
+            return;
+        }
+        if (item.kind != HomeItem.Kind.APP || item.packageName == null) return;
         PackageManager pm = activity.getPackageManager();
         Intent launch = pm.getLeanbackLaunchIntentForPackage(item.packageName);
         if (launch == null) {

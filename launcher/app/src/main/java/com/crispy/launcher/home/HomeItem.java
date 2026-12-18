@@ -8,6 +8,7 @@ import android.graphics.drawable.Drawable;
 public final class HomeItem {
     public enum Kind {
         APP,
+        CONSOLE,
         PLACEHOLDER
     }
 

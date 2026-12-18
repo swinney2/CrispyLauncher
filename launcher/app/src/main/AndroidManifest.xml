@@ -9,6 +9,11 @@
 
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- ROM library scanning when Google TV omits DocumentsUI (Stubs$DocumentsStub). -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
+        tools:ignore="ScopedStorage" />
     <!-- mac_home music bars: Android's Visualizer on the speaker output needs both. The microphone is never opened;
          the permission is granted by hand (pm grant) and the bars fall back to an animation without it. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
@@ -107,6 +112,11 @@
 
         <activity
             android:name=".LauncherSettingsActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:screenOrientation="landscape" />
+        <activity
+            android:name="com.crispy.launcher.games.ConsoleLibraryActivity"
             android:exported="false"
             android:excludeFromRecents="true"
             android:screenOrientation="landscape" />
