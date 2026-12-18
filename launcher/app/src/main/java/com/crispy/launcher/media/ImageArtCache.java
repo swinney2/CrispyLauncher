@@ -6,20 +6,23 @@ import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Log;
 import android.util.LruCache;
 
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
-import java.util.Collections;
-import java.util.HashSet;
-import java.util.Set;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
  * Lightweight, dependency-free async artwork loader and in-memory LruCache for
  * Continue Watching posters (https://, http://, content://) and game artwork.
+ * Coalesces concurrent requests for the same URI and notifies every waiting callback.
  */
 public final class ImageArtCache {
 
@@ -27,10 +30,11 @@ public final class ImageArtCache {
         void onLoaded(String uri, Bitmap bitmap);
     }
 
+    private static final String TAG = "Crispy.ArtCache";
     private static final int MAX_DIM_PX = 640;
     private static final ExecutorService EXECUTOR = Executors.newFixedThreadPool(3);
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
-    private static final Set<String> IN_FLIGHT = Collections.synchronizedSet(new HashSet<>());
+    private static final Map<String, List<Callback>> PENDING = new HashMap<>();
 
     private static final LruCache<String, Bitmap> CACHE = new LruCache<String, Bitmap>(16 * 1024) {
         @Override
@@ -54,7 +58,21 @@ public final class ImageArtCache {
             if (callback != null) callback.onLoaded(uriString, cached);
             return;
         }
-        if (!IN_FLIGHT.add(uriString)) return;
+
+        boolean shouldStart;
+        synchronized (PENDING) {
+            List<Callback> waiters = PENDING.get(uriString);
+            if (waiters != null) {
+                if (callback != null) waiters.add(callback);
+                shouldStart = false;
+            } else {
+                List<Callback> list = new ArrayList<>();
+                if (callback != null) list.add(callback);
+                PENDING.put(uriString, list);
+                shouldStart = true;
+            }
+        }
+        if (!shouldStart) return;
 
         Context appCtx = context.getApplicationContext();
         EXECUTOR.execute(() -> {
@@ -64,13 +82,20 @@ public final class ImageArtCache {
                 if (decoded != null) {
                     CACHE.put(uriString, decoded);
                 }
-            } catch (Exception ignored) {
-            } finally {
-                IN_FLIGHT.remove(uriString);
+            } catch (Exception e) {
+                Log.w(TAG, "Failed loading " + uriString + ": " + e);
             }
-            if (decoded != null && callback != null) {
+            List<Callback> waiters;
+            synchronized (PENDING) {
+                waiters = PENDING.remove(uriString);
+            }
+            if (decoded != null && waiters != null && !waiters.isEmpty()) {
                 Bitmap result = decoded;
-                MAIN.post(() -> callback.onLoaded(uriString, result));
+                MAIN.post(() -> {
+                    for (Callback cb : waiters) {
+                        cb.onLoaded(uriString, result);
+                    }
+                });
             }
         });
     }
@@ -78,6 +103,7 @@ public final class ImageArtCache {
     private static Bitmap fetchAndDecode(Context context, String uriString) throws Exception {
         if (uriString.startsWith("http://") || uriString.startsWith("https://")) {
             HttpURLConnection conn = (HttpURLConnection) new URL(uriString).openConnection();
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) CrispyLauncher/1.0");
             conn.setConnectTimeout(6000);
             conn.setReadTimeout(8000);
             conn.setInstanceFollowRedirects(true);

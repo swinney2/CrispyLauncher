@@ -58,7 +58,7 @@ public final class ContinueWatchingRepository {
             while (c.moveToNext()) {
                 ContinueWatchingItem item = parseRow(c, "wn");
                 if (item != null) {
-                    Log.i(TAG, "WN row: pkg=" + item.packageName + " title=" + item.title + " progress=" + item.progressFraction);
+                    Log.i(TAG, "WN row: pkg=" + item.packageName + " title=" + item.title + " progress=" + item.progressFraction + " art=" + item.posterArtUri);
                     out.put(item.id, item);
                 }
             }
