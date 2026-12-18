@@ -33,8 +33,7 @@ public final class AppCatalog {
             "com.google.android.youtube.tv",
             "com.spotify.tv.android",
             "com.audible.application",
-            "com.retroarch.aarch64",
-            "com.retroarch"
+            "com.swordfish.lemuroid"
     ));
 
     private static final Map<String, Integer> CORE_BRAND_DRAWABLES = new HashMap<>();
@@ -45,15 +44,13 @@ public final class AppCatalog {
         CORE_BRAND_DRAWABLES.put("com.google.android.youtube.tv", R.drawable.ic_brand_youtube);
         CORE_BRAND_DRAWABLES.put("com.spotify.tv.android", R.drawable.ic_brand_spotify);
         CORE_BRAND_DRAWABLES.put("com.audible.application", R.drawable.ic_brand_audible);
-        CORE_BRAND_DRAWABLES.put("com.retroarch.aarch64", R.drawable.ic_brand_retroarch);
-        CORE_BRAND_DRAWABLES.put("com.retroarch", R.drawable.ic_brand_retroarch);
+        CORE_BRAND_DRAWABLES.put("com.swordfish.lemuroid", R.drawable.ic_console_games);
 
         CORE_BACKDROP_TINTS.put("com.nuvio.tv", 0xFF101C22);
         CORE_BACKDROP_TINTS.put("com.google.android.youtube.tv", 0xFF1E1214);
         CORE_BACKDROP_TINTS.put("com.spotify.tv.android", 0xFF101D16);
         CORE_BACKDROP_TINTS.put("com.audible.application", 0xFF1F1710);
-        CORE_BACKDROP_TINTS.put("com.retroarch.aarch64", 0xFF171622);
-        CORE_BACKDROP_TINTS.put("com.retroarch", 0xFF171622);
+        CORE_BACKDROP_TINTS.put("com.swordfish.lemuroid", 0xFF171622);
     }
 
     private static final int DEFAULT_BACKDROP_TINT = 0xFF121418;

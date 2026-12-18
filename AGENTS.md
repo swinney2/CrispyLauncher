@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Instructions for coding agents (Claude Code, Codex, Gemini CLI, Antigravity, Cursor, Copilot, and others) working in **CrispyLauncher** — a standalone fork of [cleanyourtv-macdock](https://github.com/snowfluke/cleanyourtv-macdock) (MIT licence; keep `LICENSE` and credit CleanYourTV and macdock) being rebuilt into a Niagara-style Android TV launcher with a RetroArch gaming hub for the **onn 4K Pro (Google TV)**.
+Instructions for coding agents (Claude Code, Codex, Gemini CLI, Antigravity, Cursor, Copilot, and others) working in **CrispyLauncher** — a standalone fork of [cleanyourtv-macdock](https://github.com/snowfluke/cleanyourtv-macdock) (MIT licence; keep `LICENSE` and credit CleanYourTV and macdock) being rebuilt into a Niagara-style Android TV launcher with a Lemuroid gaming hub for the **onn 4K Pro (Google TV)**.
 
 This fork will never be sent back upstream. Do not apply upstream's restrictions on `INTERNET` permission, blur, launcher source modifications, the 576 KB APK size gate, or adding new dependencies.
 
@@ -23,11 +23,11 @@ Always read `AGENTS.md` and `docs/crispy/` before making changes. Work on one ph
 - **`docs/crispy/` is the spec.** Follow `UI_UX_Implementation_Notes.md` and `CrispyLauncher master plan.md` for all screens, geometry, and behaviour. Where the frosted-glass rules override the matte screenshots, the frosted-glass rules win.
 - **Use Inter only.** Use Inter Regular and Inter Bold everywhere, replacing Outfit. Keep the same font size and weight across card labels.
 - **Use American English everywhere.** All UI labels, menus, settings, and messages use American English spelling (`Favorites`, `Favorite`, `Customize`, `Color`, `Center`, `Behavior`).
-- **Never use official app banners.** App cards use dark tiles with a centred white mark and the app name underneath in Inter. Brand marks (YouTube, Nuvio, Spotify, Audible, RetroArch) come from Simple Icons (CC0) tinted white, falling back to the app's own icon tinted white (never redrawn by hand). Generic and console icons use thin/light white vector drawables on a 24×24 grid with consistent stroke weight matching reference 17 (`Nuvio and RetroArch icon refinements.png`).
+- **Never use official app banners.** App cards use dark tiles with a centred white mark and the app name underneath in Inter. Brand marks (YouTube, Nuvio, Spotify, Audible) come from Simple Icons (CC0) tinted white, falling back to the app's own icon tinted white (never redrawn by hand). Lemuroid, generic, and console icons use thin/light white vector drawables on a 24×24 grid with consistent stroke weight matching reference 17 (`Nuvio and RetroArch icon refinements.png`).
 - **Keep one focus target at a time.** Only one D-pad focus target may be active at any moment. True focus is distinct from selected row or filter state. Use a crisp, opaque thin white focus outline (plus a tiny dot for the centred Home item). Modal dialogs, context menus, and popovers must trap focus and restore it to the exact prior item on Back. Never depend on mouse or touch input on TV.
 - **Never fake progress, resume, or voice search.**
   - Never invent playback progress bars or scrape private app data. Only show Continue Watching if real platform data (Watch Next / preview channels) is verified on the TV; otherwise hide it.
-  - Never show video-style progress bars on games. Show **Resume** on a game only when an accessible, valid RetroArch save state is actually verified; otherwise launch normally.
+  - Never show video-style progress bars on games. Show **Resume** on a game only when an accessible, valid emulator save state is actually verified; otherwise launch normally.
   - Hide or disable voice search unless supported by real Android TV input/voice hooks.
   - Show only truthful Wi-Fi status, scan counts, and determinate/indeterminate scan progress.
 - **Frosted glass & performance.** Build matte first (Phases 1–7), then add the toggleable frosted-glass system in Phase 8 using a single cached downsampled blurred backdrop rather than expensive per-card live blur passes. Keep the glass toggle and surface opacity slider global and persistent; text, icons, focus outlines, and media/game artwork remain opaque.

@@ -211,7 +211,7 @@ public final class ConsoleLibraryActivity extends Activity {
             public void onActivateItem(HomeItem item) {
                 GameEntry game = findDisplayedGameById(item != null ? item.id : null);
                 if (game != null) {
-                    RetroArchLauncher.launchGame(ConsoleLibraryActivity.this, game, libraryStore);
+                    LemuroidLauncher.launchGame(ConsoleLibraryActivity.this, game, libraryStore);
                 }
             }
 

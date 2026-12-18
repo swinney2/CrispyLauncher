@@ -4,11 +4,11 @@ Dec 18, 2026 · @Matt
 
 ## Overview
 
-CrispyLauncher is a fork of [cleanyourtv-macdock](https://github.com/snowfluke/cleanyourtv-macdock), rebuilt into a Niagara-style TV home with a RetroArch gaming hub, for the onn 4K Pro (Google TV).
+CrispyLauncher is a fork of [cleanyourtv-macdock](https://github.com/snowfluke/cleanyourtv-macdock), rebuilt into a Niagara-style TV home with a Lemuroid gaming hub, for the onn 4K Pro (Google TV).
 
 - **The design is already done.** The project folder holds the 17 reference images, the gallery and the UI/UX implementation spec (“CrispyLauncher — UI/UX implementation references”). Those are the source of truth for layout, focus and behaviour.
 - **This plan covers the rest:** what the fork gives us, what has to change, the order to build it in, and the prompts to hand Claude Code.
-- **Core apps:** Nuvio, YouTube, Spotify, Audible and RetroArch. Any other app can still be added.
+- **Core apps:** Nuvio, YouTube, Spotify, Audible and Lemuroid. Any other app can still be added.
 - **Licence:** the fork is MIT, so we keep the LICENSE file and credit CleanYourTV and macdock.
 
 ## Starting point: what the fork already has
@@ -86,7 +86,7 @@ Nine phases, each ending with a test on the onn using the real remote. Don’t s
 - [ ] **Phase 1: Foundation.** New package name and app name. Swap Outfit for Inter. One set of design tokens (colours, radii, spacing, type sizes). Add the SVG icons and the brand marks.
 - [ ] **Phase 2: Home shell.** One bottom carousel with five visible cards and the taper. Text-only row switcher above it. Hero title and subtitle. Header with date, search, Wi-Fi and Settings. Dimmed backdrop from the focused item (no blur yet). Focus rules from the spec.
 - [ ] **Phase 3: Apps row.** Uniform cards for Nuvio, YouTube, Spotify, Audible and RetroArch first, then any other installed app. App context menu (open, favourite, move, hide, app info).
-- [ ] **Phase 4: Games.** Add a game folder through Android’s folder picker. Scan it into per-console libraries. Console cards on Home, the console library screen with filters and A–Z, empty and scanning states. Launch a game straight into RetroArch with the right core.
+- [ ] **Phase 4: Games.** Add a game folder through Android’s folder picker. Scan it into per-console libraries. Console cards on Home, the console library screen with filters and A–Z, empty and scanning states. Launch games via Lemuroid.
 - [ ] **Phase 5: Playing and favourites.** Launch history for Continue Playing, typed favourites, game details and the game context menu. Resume only where a save state is confirmed.
 - [ ] **Phase 6: Settings and search.** Two-pane settings, row order, the Wi-Fi panel and search.
 - [ ] **Phase 7: Continue Watching.** Probe what Nuvio publishes first. Build the row only if there’s real data.

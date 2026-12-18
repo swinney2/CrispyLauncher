@@ -16,7 +16,7 @@ public class AppCatalogTest {
     public void coreAppsComeFirstInCanonicalOrderFollowedByAlphabeticalOthers() {
         List<AppCatalog.AppEntry> installed = Arrays.asList(
                 new AppCatalog.AppEntry("com.zebra.app", "Zebra"),
-                new AppCatalog.AppEntry("com.retroarch.aarch64", "RetroArch"),
+                new AppCatalog.AppEntry("com.swordfish.lemuroid", "Lemuroid"),
                 new AppCatalog.AppEntry("com.alpha.app", "Alpha"),
                 new AppCatalog.AppEntry("com.spotify.tv.android", "Spotify"),
                 new AppCatalog.AppEntry("com.nuvio.tv", "Nuvio"),
@@ -33,7 +33,7 @@ public class AppCatalogTest {
         assertEquals("com.nuvio.tv", sorted.get(0).packageName);
         assertEquals("com.google.android.youtube.tv", sorted.get(1).packageName);
         assertEquals("com.spotify.tv.android", sorted.get(2).packageName);
-        assertEquals("com.retroarch.aarch64", sorted.get(3).packageName);
+        assertEquals("com.swordfish.lemuroid", sorted.get(3).packageName);
         assertEquals("com.alpha.app", sorted.get(4).packageName);
         assertEquals("com.zebra.app", sorted.get(5).packageName);
     }
