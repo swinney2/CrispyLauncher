@@ -1,0 +1,169 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/crispy_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/crispy_color_bg"
+    android:clipChildren="false"
+    android:clipToPadding="false">
+
+    <!-- Dimmed focused-item backdrop (matte tint layer in Phase 2; artwork + single cached blur in later phases) -->
+    <View
+        android:id="@+id/crispy_backdrop_tint"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/crispy_color_bg" />
+
+    <View
+        android:id="@+id/crispy_backdrop_scrim"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/crispy_backdrop_scrim" />
+
+    <!-- Safe-area content container -->
+    <RelativeLayout
+        android:id="@+id/crispy_content"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:paddingStart="@dimen/crispy_safe_margin_horizontal"
+        android:paddingTop="@dimen/crispy_safe_margin_vertical"
+        android:paddingEnd="@dimen/crispy_safe_margin_horizontal"
+        android:paddingBottom="@dimen/crispy_safe_margin_vertical">
+
+        <!-- Minimal top header: date/time left, circular Search / Wi-Fi / Settings right -->
+        <RelativeLayout
+            android:id="@+id/crispy_header"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_alignParentTop="true"
+            android:clipChildren="false"
+            android:clipToPadding="false">
+
+            <TextView
+                android:id="@+id/crispy_header_clock"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_alignParentStart="true"
+                android:layout_centerVertical="true"
+                android:textAppearance="@style/TextAppearance.Crispy.Header" />
+
+            <LinearLayout
+                android:id="@+id/crispy_header_actions"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_alignParentEnd="true"
+                android:layout_centerVertical="true"
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageButton
+                    android:id="@+id/crispy_btn_search"
+                    android:layout_width="@dimen/crispy_header_button_size"
+                    android:layout_height="@dimen/crispy_header_button_size"
+                    android:background="@drawable/crispy_header_button_bg"
+                    android:contentDescription="@string/crispy_search"
+                    android:focusable="true"
+                    android:nextFocusLeft="@id/crispy_btn_search"
+                    android:nextFocusRight="@id/crispy_btn_wifi"
+                    android:nextFocusUp="@id/crispy_btn_search"
+                    android:padding="10dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_crispy_search" />
+
+                <ImageButton
+                    android:id="@+id/crispy_btn_wifi"
+                    android:layout_width="@dimen/crispy_header_button_size"
+                    android:layout_height="@dimen/crispy_header_button_size"
+                    android:layout_marginStart="10dp"
+                    android:background="@drawable/crispy_header_button_bg"
+                    android:contentDescription="@string/wifi"
+                    android:focusable="true"
+                    android:nextFocusLeft="@id/crispy_btn_search"
+                    android:nextFocusRight="@id/crispy_btn_settings"
+                    android:nextFocusUp="@id/crispy_btn_wifi"
+                    android:padding="10dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_crispy_wifi" />
+
+                <ImageButton
+                    android:id="@+id/crispy_btn_settings"
+                    android:layout_width="@dimen/crispy_header_button_size"
+                    android:layout_height="@dimen/crispy_header_button_size"
+                    android:layout_marginStart="10dp"
+                    android:background="@drawable/crispy_header_button_bg"
+                    android:contentDescription="@string/settings"
+                    android:focusable="true"
+                    android:nextFocusLeft="@id/crispy_btn_wifi"
+                    android:nextFocusRight="@id/crispy_btn_settings"
+                    android:nextFocusUp="@id/crispy_btn_settings"
+                    android:padding="10dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_crispy_settings" />
+            </LinearLayout>
+        </RelativeLayout>
+
+        <!-- Bottom anchor: text-only row switcher + single 5-card tapered carousel -->
+        <LinearLayout
+            android:id="@+id/crispy_bottom_area"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_alignParentBottom="true"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:id="@+id/crispy_row_switcher"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="18dp"
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                android:gravity="center_vertical"
+                android:orientation="horizontal" />
+
+            <com.crispy.launcher.home.TaperedCarouselView
+                android:id="@+id/crispy_carousel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:clipChildren="false"
+                android:clipToPadding="false" />
+        </LinearLayout>
+
+        <!-- Hero title & quiet subtitle centered between header and bottom row switcher -->
+        <LinearLayout
+            android:id="@+id/crispy_hero"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_above="@id/crispy_bottom_area"
+            android:layout_below="@id/crispy_header"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingBottom="12dp">
+
+            <TextView
+                android:id="@+id/crispy_hero_title"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:gravity="center"
+                android:maxLines="1"
+                android:textAppearance="@style/TextAppearance.Crispy.HeroTitle" />
+
+            <TextView
+                android:id="@+id/crispy_hero_subtitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:ellipsize="end"
+                android:gravity="center"
+                android:maxLines="1"
+                android:textAppearance="@style/TextAppearance.Crispy.HeroSubtitle" />
+        </LinearLayout>
+    </RelativeLayout>
+</FrameLayout>
