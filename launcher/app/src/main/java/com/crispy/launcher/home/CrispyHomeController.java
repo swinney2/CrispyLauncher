@@ -9,15 +9,19 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.graphics.Typeface;
-import android.graphics.drawable.Drawable;
+import android.net.Uri;
 import android.provider.Settings;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import com.crispy.launcher.apps.AppCatalog;
+import com.crispy.launcher.apps.AppPrefsStore;
 import com.gathin.tvhome.R;
 
 import java.text.SimpleDateFormat;
@@ -29,20 +33,24 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Controller for CrispyLauncher's Phase 2 Home shell:
+ * Controller for CrispyLauncher's Home shell (Phase 2) + dynamic Apps row & App Context Menu (Phase 3):
  * - Single 5-card tapered bottom carousel
  * - Text-only row switcher above the carousel (distinct active vs focused state)
  * - Hero title & quiet subtitle
  * - Minimal top header (date/time, Search, Wi-Fi, Settings)
  * - Dimmed focused-item backdrop (no blur until Phase 8)
- * - Strict one-focus-target-at-a-time D-pad rules
+ * - Dynamic installed Apps row (core apps first, monochrome white icons, never TV banners)
+ * - Centered focus-trapped App Context Menu (Open, Favourite, Move/Reorder, Hide, App Info)
  */
 public final class CrispyHomeController {
 
     private static final long BACKDROP_FADE_MS = 220L;
+    private static final String REORDER_HINT = "Moving \u00B7 Left/Right to reorder \u00B7 OK or Back when done";
 
     private final Activity activity;
+    private final AppPrefsStore appPrefs;
     private final View backdropTint;
+    private final ViewGroup mainContent;
     private final TextView headerClock;
     private final ImageButton btnSearch;
     private final ImageButton btnWifi;
@@ -51,6 +59,7 @@ public final class CrispyHomeController {
     private final TextView heroSubtitle;
     private final LinearLayout rowSwitcher;
     private final TaperedCarouselView carousel;
+    private final AppContextMenuOverlay appContextMenu;
 
     private final Typeface interRegular;
     private final Typeface interBold;
@@ -80,9 +89,11 @@ public final class CrispyHomeController {
 
     public CrispyHomeController(Activity activity) {
         this.activity = activity;
+        this.appPrefs = new AppPrefsStore(activity);
         activity.setContentView(R.layout.activity_crispy_home);
 
         backdropTint = activity.findViewById(R.id.crispy_backdrop_tint);
+        mainContent = activity.findViewById(R.id.crispy_content);
         headerClock = activity.findViewById(R.id.crispy_header_clock);
         btnSearch = activity.findViewById(R.id.crispy_btn_search);
         btnWifi = activity.findViewById(R.id.crispy_btn_wifi);
@@ -91,6 +102,7 @@ public final class CrispyHomeController {
         heroSubtitle = activity.findViewById(R.id.crispy_hero_subtitle);
         rowSwitcher = activity.findViewById(R.id.crispy_row_switcher);
         carousel = activity.findViewById(R.id.crispy_carousel);
+        FrameLayout modalOverlay = activity.findViewById(R.id.crispy_modal_overlay);
 
         dp = activity.getResources().getDisplayMetrics().density;
         interRegular = activity.getResources().getFont(R.font.inter_regular);
@@ -101,7 +113,53 @@ public final class CrispyHomeController {
         defaultBackdropColor = activity.getResources().getColor(R.color.crispy_color_bg, null);
         currentBackdropColor = defaultBackdropColor;
 
-        seedPhase2Rows();
+        appContextMenu = new AppContextMenuOverlay(activity, modalOverlay, mainContent, new AppContextMenuOverlay.Callback() {
+            @Override
+            public void onOpenApp(HomeItem item) {
+                launchItem(item);
+            }
+
+            @Override
+            public void onToggleFavourite(HomeItem item) {
+                if (item.packageName == null) return;
+                boolean nowFav = appPrefs.toggleAppFavourite(item.packageName);
+                reloadAppsRow(item.packageName);
+                Toast.makeText(
+                        activity,
+                        nowFav ? item.title + " added to favourites" : item.title + " removed from favourites",
+                        Toast.LENGTH_SHORT
+                ).show();
+            }
+
+            @Override
+            public void onStartMove(HomeItem item) {
+                if (activeRow != HomeRow.APPS) return;
+                carousel.setReorderMode(true);
+                carousel.requestFocus();
+                updateHeroAndBackdrop(carousel.getSelectedItem());
+            }
+
+            @Override
+            public void onHideApp(HomeItem item) {
+                if (item.packageName == null) return;
+                int prevIdx = carousel.getSelectedIndex();
+                appPrefs.hideApp(item.packageName);
+                reloadAppsRowAtIndex(prevIdx);
+                Toast.makeText(activity, item.title + " hidden from Apps", Toast.LENGTH_SHORT).show();
+            }
+
+            @Override
+            public void onOpenAppInfo(HomeItem item) {
+                openAppInfo(item.packageName);
+            }
+
+            @Override
+            public void onDismissed() {
+                carousel.requestFocus();
+            }
+        });
+
+        initRows();
         buildRowSwitcher();
         wireHeaderButtons();
         wireCarousel();
@@ -121,6 +179,10 @@ public final class CrispyHomeController {
             activity.registerReceiver(clockReceiver, filter);
             clockReceiverRegistered = true;
         }
+        if (!appContextMenu.isShowing() && !carousel.isReorderMode()) {
+            HomeItem current = activeRow == HomeRow.APPS ? carousel.getSelectedItem() : null;
+            reloadAppsRow(current != null ? current.packageName : null);
+        }
     }
 
     public void onPause() {
@@ -131,7 +193,12 @@ public final class CrispyHomeController {
     }
 
     public void onNewIntent() {
-        // Pressing Home returns cleanly to the Apps row carousel.
+        if (appContextMenu.isShowing()) {
+            appContextMenu.dismiss();
+        }
+        if (carousel.isReorderMode()) {
+            finishReorderMode();
+        }
         if (activeRow != HomeRow.APPS) {
             selectRow(HomeRow.APPS, false);
         }
@@ -139,10 +206,21 @@ public final class CrispyHomeController {
     }
 
     /**
-     * Predictable Back behavior: from top header or row switcher, return focus to the carousel.
-     * Never exit the Home screen.
+     * Predictable Back behavior:
+     * 1. Dismiss App Context Menu and restore carousel focus.
+     * 2. Exit Reorder Mode and persist order.
+     * 3. Return focus from top header or row switcher to the carousel.
+     * Never exits the Home screen.
      */
     public boolean handleBackPressed() {
+        if (appContextMenu.isShowing()) {
+            appContextMenu.dismiss();
+            return true;
+        }
+        if (carousel.isReorderMode()) {
+            finishReorderMode();
+            return true;
+        }
         if (!carousel.hasFocus()) {
             carousel.requestFocus();
             return true;
@@ -150,18 +228,9 @@ public final class CrispyHomeController {
         return true;
     }
 
-    private void seedPhase2Rows() {
-        // Phase 2 Apps row: 5 core apps centered on Nuvio (index 2), matching Screen 01.
-        // Phase 3 expands this with all installed apps, ordering, hiding, and context menus.
-        List<HomeItem> apps = new ArrayList<>();
-        apps.add(makeAppItem("audible", "Audible", "com.audible.application", R.drawable.ic_brand_audible, 0xFF1F1710));
-        apps.add(makeAppItem("youtube", "YouTube", "com.google.android.youtube.tv", R.drawable.ic_brand_youtube, 0xFF1E1214));
-        apps.add(makeAppItem("nuvio", "Nuvio", "com.nuvio.tv", R.drawable.ic_brand_nuvio, 0xFF101C22));
-        apps.add(makeAppItem("spotify", "Spotify", "com.spotify.tv.android", R.drawable.ic_brand_spotify, 0xFF101D16));
-        apps.add(makeAppItem("retroarch", "RetroArch", "com.retroarch.aarch64", R.drawable.ic_brand_retroarch, 0xFF171622));
-
-        rowData.put(HomeRow.APPS, apps);
-        savedRowIndex.put(HomeRow.APPS, 2); // Start centered on Nuvio
+    private void initRows() {
+        rowData.put(HomeRow.APPS, AppCatalog.loadVisibleApps(activity, appPrefs));
+        savedRowIndex.put(HomeRow.APPS, 0);
 
         // Other 4 rows stay honest until their dedicated phases (never fake progress or resume).
         rowData.put(HomeRow.CONTINUE_WATCHING, new ArrayList<>());
@@ -170,21 +239,50 @@ public final class CrispyHomeController {
         rowData.put(HomeRow.FAVOURITES, new ArrayList<>());
     }
 
-    private HomeItem makeAppItem(String id, String title, String pkg, int iconRes, int tintColor) {
-        boolean installed = isPackageInstalled(pkg);
-        String subtitle = installed ? "Press OK to open" : "Not installed on this device";
-        Drawable icon = activity.getDrawable(iconRes);
-        return new HomeItem(id, HomeItem.Kind.APP, title, subtitle, pkg, icon, tintColor);
+    private void reloadAppsRow(String focusPackage) {
+        List<HomeItem> apps = AppCatalog.loadVisibleApps(activity, appPrefs);
+        rowData.put(HomeRow.APPS, apps);
+
+        int idx = 0;
+        if (focusPackage != null) {
+            for (int i = 0; i < apps.size(); i++) {
+                if (focusPackage.equals(apps.get(i).packageName)) {
+                    idx = i;
+                    break;
+                }
+            }
+        }
+        savedRowIndex.put(HomeRow.APPS, idx);
+        if (activeRow == HomeRow.APPS) {
+            carousel.setItems(apps, idx, HomeRow.APPS.emptyHint);
+        }
     }
 
-    private boolean isPackageInstalled(String pkg) {
-        if (pkg == null) return false;
-        try {
-            activity.getPackageManager().getPackageInfo(pkg, 0);
-            return true;
-        } catch (PackageManager.NameNotFoundException e) {
-            return false;
+    private void reloadAppsRowAtIndex(int targetIndex) {
+        List<HomeItem> apps = AppCatalog.loadVisibleApps(activity, appPrefs);
+        rowData.put(HomeRow.APPS, apps);
+        int idx = apps.isEmpty() ? 0 : Math.max(0, Math.min(targetIndex, apps.size() - 1));
+        savedRowIndex.put(HomeRow.APPS, idx);
+        if (activeRow == HomeRow.APPS) {
+            carousel.setItems(apps, idx, HomeRow.APPS.emptyHint);
         }
+    }
+
+    private void finishReorderMode() {
+        carousel.setReorderMode(false);
+        persistCurrentAppsOrder();
+        updateHeroAndBackdrop(carousel.getSelectedItem());
+    }
+
+    private void persistCurrentAppsOrder() {
+        if (activeRow != HomeRow.APPS) return;
+        List<HomeItem> snapshot = carousel.getItemsSnapshot();
+        rowData.put(HomeRow.APPS, snapshot);
+        List<String> order = new ArrayList<>(snapshot.size());
+        for (HomeItem it : snapshot) {
+            if (it.packageName != null) order.add(it.packageName);
+        }
+        appPrefs.saveAppOrder(order);
     }
 
     private void buildRowSwitcher() {
@@ -246,7 +344,6 @@ public final class CrispyHomeController {
             rowTabs.put(row, tab);
         }
 
-        // Wire horizontal neighbor focus across tabs so Left/Right stays cleanly within the switcher.
         for (int i = 0; i < rows.length; i++) {
             TextView tab = rowTabs.get(rows[i]);
             if (tab == null) continue;
@@ -286,6 +383,22 @@ public final class CrispyHomeController {
         }
     }
 
+    private boolean canOpenAppInfo(String pkg) {
+        if (pkg == null) return false;
+        Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pkg));
+        return activity.getPackageManager().resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY) != null;
+    }
+
+    private void openAppInfo(String pkg) {
+        if (pkg == null) return;
+        Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pkg));
+        if (activity.getPackageManager().resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY) != null) {
+            activity.startActivity(intent);
+        } else {
+            Toast.makeText(activity, R.string.not_available, Toast.LENGTH_SHORT).show();
+        }
+    }
+
     private void wireCarousel() {
         carousel.setListener(new TaperedCarouselView.Listener() {
             @Override
@@ -297,6 +410,24 @@ public final class CrispyHomeController {
             @Override
             public void onActivateItem(HomeItem item) {
                 launchItem(item);
+            }
+
+            @Override
+            public void onContextMenu(HomeItem item) {
+                if (item == null || item.kind != HomeItem.Kind.APP || item.packageName == null) return;
+                boolean isFav = appPrefs.isAppFavourite(item.packageName);
+                appContextMenu.show(item, isFav, canOpenAppInfo(item.packageName));
+            }
+
+            @Override
+            public void onReorderItem(int fromIndex, int toIndex) {
+                persistCurrentAppsOrder();
+            }
+
+            @Override
+            public void onReorderFinished() {
+                persistCurrentAppsOrder();
+                updateHeroAndBackdrop(carousel.getSelectedItem());
             }
 
             @Override
@@ -319,7 +450,6 @@ public final class CrispyHomeController {
         }
         activeRow = row;
 
-        // Update active row styling (Bold white) vs inactive (Regular secondary) — distinct from focus ring.
         for (Map.Entry<HomeRow, TextView> entry : rowTabs.entrySet()) {
             boolean isActive = entry.getKey() == activeRow;
             TextView tab = entry.getValue();
@@ -344,7 +474,7 @@ public final class CrispyHomeController {
             return;
         }
         heroTitle.setText(item.title);
-        heroSubtitle.setText(item.subtitle);
+        heroSubtitle.setText(carousel.isReorderMode() ? REORDER_HINT : item.subtitle);
         animateBackdropColor(item.backdropTintColor);
     }
 

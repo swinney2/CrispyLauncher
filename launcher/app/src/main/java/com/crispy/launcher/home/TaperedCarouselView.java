@@ -33,6 +33,9 @@ public final class TaperedCarouselView extends View {
     public interface Listener {
         void onFocusChangedItem(HomeItem item);
         void onActivateItem(HomeItem item);
+        void onContextMenu(HomeItem item);
+        void onReorderItem(int fromIndex, int toIndex);
+        void onReorderFinished();
         void onNavigateUp();
     }
 
@@ -68,6 +71,8 @@ public final class TaperedCarouselView extends View {
     private float slideOffset = 0f;
     private ValueAnimator slideAnimator;
     private String emptyMessage = "";
+    private boolean reorderMode = false;
+    private boolean longPressConsumed = false;
     private Listener listener;
 
     public TaperedCarouselView(Context context) {
@@ -151,6 +156,20 @@ public final class TaperedCarouselView extends View {
         return selectedIndex;
     }
 
+    public boolean isReorderMode() {
+        return reorderMode;
+    }
+
+    public void setReorderMode(boolean active) {
+        if (this.reorderMode == active) return;
+        this.reorderMode = active;
+        invalidate();
+    }
+
+    public List<HomeItem> getItemsSnapshot() {
+        return new ArrayList<>(items);
+    }
+
     private void notifyFocusedItem() {
         if (listener != null) {
             listener.onFocusChangedItem(getSelectedItem());
@@ -220,6 +239,9 @@ public final class TaperedCarouselView extends View {
             if (isCenterSlot && focused) {
                 focusStrokePaint.setAlpha(255);
                 canvas.drawRoundRect(cardRect, r, r, focusStrokePaint);
+                if (reorderMode) {
+                    drawReorderArrows(canvas, cardRect);
+                }
             }
         }
 
@@ -260,8 +282,36 @@ public final class TaperedCarouselView extends View {
         canvas.drawText(ellipsized, 0, ellipsized.length(), rect.centerX(), textBaseline, labelPaint);
     }
 
+    private void drawReorderArrows(Canvas canvas, RectF rect) {
+        float cy = rect.centerY();
+        float inset = 12f * dp;
+        float size = 6f * dp;
+        // Left chevron
+        float lx = rect.left + inset;
+        canvas.drawLine(lx + size, cy - size, lx, cy, focusStrokePaint);
+        canvas.drawLine(lx, cy, lx + size, cy + size, focusStrokePaint);
+        // Right chevron
+        float rx = rect.right - inset;
+        canvas.drawLine(rx - size, cy - size, rx, cy, focusStrokePaint);
+        canvas.drawLine(rx, cy, rx - size, cy + size, focusStrokePaint);
+    }
+
     private void step(int delta) {
         if (items.size() <= 1) return;
+        if (reorderMode) {
+            int target = CarouselMath.stepIndex(selectedIndex, items.size(), delta);
+            if (target == selectedIndex) return;
+            HomeItem moved = items.remove(selectedIndex);
+            items.add(target, moved);
+            int prev = selectedIndex;
+            selectedIndex = target;
+            invalidate();
+            if (listener != null) {
+                listener.onReorderItem(prev, target);
+                listener.onFocusChangedItem(moved);
+            }
+            return;
+        }
         int next = CarouselMath.stepIndex(selectedIndex, items.size(), delta);
         if (next == selectedIndex) return;
         selectedIndex = next;
@@ -295,14 +345,25 @@ public final class TaperedCarouselView extends View {
                 step(1);
                 return true;
             case KeyEvent.KEYCODE_DPAD_UP:
+                if (reorderMode) return true;
                 if (listener != null) listener.onNavigateUp();
                 return true;
             case KeyEvent.KEYCODE_DPAD_DOWN:
                 // Single bottom carousel only: consume Down so focus never escapes into nowhere.
                 return true;
+            case KeyEvent.KEYCODE_MENU:
+                if (reorderMode) return true;
+                if (listener != null && getSelectedItem() != null) {
+                    listener.onContextMenu(getSelectedItem());
+                }
+                return true;
             case KeyEvent.KEYCODE_DPAD_CENTER:
             case KeyEvent.KEYCODE_ENTER:
             case KeyEvent.KEYCODE_NUMPAD_ENTER:
+                if (event.getRepeatCount() == 0) {
+                    longPressConsumed = false;
+                    event.startTracking();
+                }
                 return true;
             default:
                 return super.onKeyDown(keyCode, event);
@@ -310,11 +371,34 @@ public final class TaperedCarouselView extends View {
     }
 
     @Override
+    public boolean onKeyLongPress(int keyCode, KeyEvent event) {
+        if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER
+                || keyCode == KeyEvent.KEYCODE_ENTER
+                || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER) {
+            longPressConsumed = true;
+            if (!reorderMode && listener != null && getSelectedItem() != null) {
+                listener.onContextMenu(getSelectedItem());
+            }
+            return true;
+        }
+        return super.onKeyLongPress(keyCode, event);
+    }
+
+    @Override
     public boolean onKeyUp(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER
                 || keyCode == KeyEvent.KEYCODE_ENTER
                 || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER) {
+            if (longPressConsumed) {
+                longPressConsumed = false;
+                return true;
+            }
             if (!event.isCanceled() && listener != null) {
+                if (reorderMode) {
+                    setReorderMode(false);
+                    listener.onReorderFinished();
+                    return true;
+                }
                 HomeItem current = getSelectedItem();
                 if (current != null) listener.onActivateItem(current);
             }

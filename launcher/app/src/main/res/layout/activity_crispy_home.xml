@@ -166,4 +166,11 @@
                 android:textAppearance="@style/TextAppearance.Crispy.HeroSubtitle" />
         </LinearLayout>
     </RelativeLayout>
+
+    <!-- Focus-trapped modal overlay host (App Context Menu, Game Context Menu, etc.) -->
+    <FrameLayout
+        android:id="@+id/crispy_modal_overlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone" />
 </FrameLayout>

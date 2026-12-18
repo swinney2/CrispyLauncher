@@ -3,6 +3,12 @@
     <string name="app_name">CrispyLauncher</string>
     <string name="crispy_search">Search</string>
     <string name="crispy_search_coming_soon">Search arrives in Phase 6</string>
+    <string name="crispy_menu_open_app">Open app</string>
+    <string name="crispy_menu_add_favourite">Add to favourites</string>
+    <string name="crispy_menu_remove_favourite">Remove from favourites</string>
+    <string name="crispy_menu_move_in_apps">Move in Apps</string>
+    <string name="crispy_menu_hide_from_launcher">Hide from launcher</string>
+    <string name="crispy_menu_app_info">App info</string>
     <string name="inputs">Inputs</string>
     <string name="wifi">Wi-Fi</string>
     <string name="settings">Settings</string>
