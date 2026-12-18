@@ -1,9 +1,12 @@
 package com.crispy.launcher.home;
 
+import android.graphics.Bitmap;
 import android.graphics.drawable.Drawable;
 
 /**
  * A single item displayed in CrispyLauncher's Home carousel.
+ * Supports monochrome icon cards (Apps, Consoles, Games without art) AND
+ * landscape artwork cards with optional verified playback progress (Continue Watching).
  */
 public final class HomeItem {
     public enum Kind {
@@ -21,6 +24,11 @@ public final class HomeItem {
     public final String packageName;
     public final Drawable icon;
     public final int backdropTintColor;
+    public final String artworkUri;
+    public Bitmap artworkBitmap;
+    /** Verified playback progress (0..1), or -1f when unavailable (never faked). */
+    public final float progressFraction;
+    public final String intentUri;
 
     public HomeItem(
             String id,
@@ -31,6 +39,22 @@ public final class HomeItem {
             Drawable icon,
             int backdropTintColor
     ) {
+        this(id, kind, title, subtitle, packageName, icon, backdropTintColor, null, null, -1f, null);
+    }
+
+    public HomeItem(
+            String id,
+            Kind kind,
+            String title,
+            String subtitle,
+            String packageName,
+            Drawable icon,
+            int backdropTintColor,
+            String artworkUri,
+            Bitmap artworkBitmap,
+            float progressFraction,
+            String intentUri
+    ) {
         this.id = id;
         this.kind = kind;
         this.title = title;
@@ -38,5 +62,9 @@ public final class HomeItem {
         this.packageName = packageName;
         this.icon = icon;
         this.backdropTintColor = backdropTintColor;
+        this.artworkUri = artworkUri;
+        this.artworkBitmap = artworkBitmap;
+        this.progressFraction = progressFraction;
+        this.intentUri = intentUri;
     }
 }

@@ -29,6 +29,9 @@ import com.crispy.launcher.games.GameEntry;
 import com.crispy.launcher.games.GameLibraryStore;
 import com.crispy.launcher.games.LemuroidLauncher;
 import com.crispy.launcher.games.RelativeTime;
+import com.crispy.launcher.media.ContinueWatchingItem;
+import com.crispy.launcher.media.ContinueWatchingRepository;
+import com.crispy.launcher.media.ImageArtCache;
 import com.crispy.launcher.search.CrispySearchActivity;
 import com.crispy.launcher.settings.CrispySettingsActivity;
 import com.crispy.launcher.settings.SettingsPrefsStore;
@@ -308,8 +311,42 @@ public final class CrispyHomeController {
         rowData.put(HomeRow.FAVOURITES, buildMixedFavoriteItems());
         savedRowIndex.put(HomeRow.FAVOURITES, 0);
 
-        // Continue Watching stays honest until Phase 7 probes Nuvio's Watch Next rows.
-        rowData.put(HomeRow.CONTINUE_WATCHING, new ArrayList<>());
+        rowData.put(HomeRow.CONTINUE_WATCHING, buildContinueWatchingItems());
+        savedRowIndex.put(HomeRow.CONTINUE_WATCHING, 0);
+    }
+
+    private List<HomeItem> buildContinueWatchingItems() {
+        List<ContinueWatchingItem> media = ContinueWatchingRepository.loadContinueWatching(activity);
+        List<HomeItem> out = new ArrayList<>(media.size());
+        for (ContinueWatchingItem m : media) {
+            android.graphics.Bitmap cachedArt = ImageArtCache.getCached(m.posterArtUri);
+            HomeItem hi = new HomeItem(
+                    m.id,
+                    HomeItem.Kind.MEDIA,
+                    m.title,
+                    m.subtitle,
+                    m.packageName,
+                    activity.getDrawable(R.drawable.ic_crispy_play),
+                    0xFF101C22,
+                    m.posterArtUri,
+                    cachedArt,
+                    m.progressFraction,
+                    m.intentUri
+            );
+            out.add(hi);
+            if (cachedArt == null && m.posterArtUri != null && !m.posterArtUri.isEmpty()) {
+                ImageArtCache.load(activity, m.posterArtUri, (uri, bmp) -> {
+                    hi.artworkBitmap = bmp;
+                    if (activeRow == HomeRow.CONTINUE_WATCHING) {
+                        carousel.notifyArtworkUpdated();
+                        if (carousel.getSelectedItem() == hi) {
+                            updateHeroAndBackdrop(hi);
+                        }
+                    }
+                });
+            }
+        }
+        return out;
     }
 
     private void reloadAllRowsPreservingSelection() {
@@ -327,6 +364,10 @@ public final class CrispyHomeController {
         List<HomeItem> playing = buildContinuePlayingItems();
         rowData.put(HomeRow.CONTINUE_PLAYING, playing);
         savedRowIndex.put(HomeRow.CONTINUE_PLAYING, findItemIdIndex(playing, focusId, savedRowIndex.getOrDefault(HomeRow.CONTINUE_PLAYING, 0)));
+
+        List<HomeItem> watching = buildContinueWatchingItems();
+        rowData.put(HomeRow.CONTINUE_WATCHING, watching);
+        savedRowIndex.put(HomeRow.CONTINUE_WATCHING, findItemIdIndex(watching, focusId, savedRowIndex.getOrDefault(HomeRow.CONTINUE_WATCHING, 0)));
 
         List<HomeItem> favs = buildMixedFavoriteItems();
         rowData.put(HomeRow.FAVOURITES, favs);
@@ -763,6 +804,10 @@ public final class CrispyHomeController {
             }
             return;
         }
+        if (item.kind == HomeItem.Kind.MEDIA) {
+            launchMediaItem(item);
+            return;
+        }
         if (item.kind != HomeItem.Kind.APP || item.packageName == null) return;
         PackageManager pm = activity.getPackageManager();
         Intent launch = pm.getLeanbackLaunchIntentForPackage(item.packageName);
@@ -774,6 +819,21 @@ public final class CrispyHomeController {
             activity.startActivity(launch);
         } else {
             Toast.makeText(activity, item.title + " is not installed", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void launchMediaItem(HomeItem item) {
+        if (item.intentUri != null && !item.intentUri.isEmpty()) {
+            try {
+                Intent deep = Intent.parseUri(item.intentUri, Intent.URI_INTENT_SCHEME);
+                deep.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                activity.startActivity(deep);
+                return;
+            } catch (Exception ignored) {
+            }
+        }
+        if (item.packageName != null && !item.packageName.isEmpty()) {
+            launchItem(new HomeItem(item.id, HomeItem.Kind.APP, item.title, item.subtitle, item.packageName, item.icon, item.backdropTintColor));
         }
     }
 

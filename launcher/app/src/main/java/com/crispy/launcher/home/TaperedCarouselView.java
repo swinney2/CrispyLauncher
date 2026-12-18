@@ -3,10 +3,14 @@ package com.crispy.launcher.home;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.content.res.Resources;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.text.TextPaint;
@@ -46,10 +50,16 @@ public final class TaperedCarouselView extends View {
     private final Paint cardFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint focusStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint focusDotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint artPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final Paint artScrimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint progressTrackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint progressFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final TextPaint labelPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final TextPaint emptyPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final RectF cardRect = new RectF();
     private final Rect iconBounds = new Rect();
+    private final Rect artSrcRect = new Rect();
+    private final Path clipPath = new Path();
 
     private final int surfaceColor;
     private final int surfaceElevatedColor;
@@ -109,6 +119,11 @@ public final class TaperedCarouselView extends View {
         focusDotPaint.setStyle(Paint.Style.FILL);
         focusDotPaint.setColor(focusDotColor);
 
+        progressTrackPaint.setStyle(Paint.Style.FILL);
+        progressTrackPaint.setColor(0x55FFFFFF);
+        progressFillPaint.setStyle(Paint.Style.FILL);
+        progressFillPaint.setColor(0xFFFFFFFF);
+
         labelPaint.setTypeface(interRegular);
         labelPaint.setTextSize(baseLabelSize);
         labelPaint.setColor(textPrimaryColor);
@@ -163,6 +178,21 @@ public final class TaperedCarouselView extends View {
     public void setReorderMode(boolean active) {
         if (this.reorderMode == active) return;
         this.reorderMode = active;
+        invalidate();
+    }
+
+    private float cardSurfaceAlphaMultiplier = 1f;
+
+    /**
+     * Controls surface tint opacity for Phase 8 frosted glass (1.0f = matte opaque charcoal;
+     * lower values = translucent charcoal tint while keeping text, icons, focus, and artwork opaque).
+     */
+    public void setSurfaceOpacityFraction(float fraction) {
+        this.cardSurfaceAlphaMultiplier = Math.max(0.15f, Math.min(1f, fraction));
+        invalidate();
+    }
+
+    public void notifyArtworkUpdated() {
         invalidate();
     }
 
@@ -230,11 +260,15 @@ public final class TaperedCarouselView extends View {
             boolean isCenterSlot = (slot == 0);
             int bgColor = (isCenterSlot && focused) ? surfaceElevatedColor : surfaceColor;
             cardFillPaint.setColor(bgColor);
-            cardFillPaint.setAlpha(Math.round(255f * alpha));
+            cardFillPaint.setAlpha(Math.round(255f * alpha * cardSurfaceAlphaMultiplier));
             canvas.drawRoundRect(cardRect, r, r, cardFillPaint);
 
             HomeItem item = items.get(itemIdx);
-            drawCardContent(canvas, item, cardRect, scale, alpha);
+            if (item.artworkBitmap != null && !item.artworkBitmap.isRecycled()) {
+                drawArtworkCardContent(canvas, item, cardRect, r, scale, alpha);
+            } else {
+                drawCardContent(canvas, item, cardRect, scale, alpha);
+            }
 
             if (isCenterSlot && focused) {
                 focusStrokePaint.setAlpha(255);
@@ -250,6 +284,69 @@ public final class TaperedCarouselView extends View {
             float dotY = centerY + centerH * 0.5f + focusStrokeWidth + focusDotMarginTop + focusDotRadius;
             canvas.drawCircle(centerX, dotY, focusDotRadius, focusDotPaint);
         }
+    }
+
+    private void drawArtworkCardContent(Canvas canvas, HomeItem item, RectF rect, float radius, float scale, float alpha) {
+        Bitmap bmp = item.artworkBitmap;
+        int contentAlpha = Math.round(255f * alpha);
+
+        canvas.save();
+        clipPath.reset();
+        clipPath.addRoundRect(rect, radius, radius, Path.Direction.CW);
+        canvas.clipPath(clipPath);
+
+        // Center-crop landscape artwork clearly inside the card (never blurred inside the card).
+        float bmpAspect = (float) bmp.getWidth() / Math.max(1, bmp.getHeight());
+        float rectAspect = rect.width() / Math.max(1f, rect.height());
+        if (bmpAspect > rectAspect) {
+            int cropW = Math.round(bmp.getHeight() * rectAspect);
+            int x0 = (bmp.getWidth() - cropW) / 2;
+            artSrcRect.set(x0, 0, x0 + cropW, bmp.getHeight());
+        } else {
+            int cropH = Math.round(bmp.getWidth() / rectAspect);
+            int y0 = (bmp.getHeight() - cropH) / 2;
+            artSrcRect.set(0, y0, bmp.getWidth(), y0 + cropH);
+        }
+        artPaint.setAlpha(contentAlpha);
+        canvas.drawBitmap(bmp, artSrcRect, rect, artPaint);
+
+        // Local bottom text scrim for guaranteed contrast over bright artwork.
+        float scrimTop = rect.top + rect.height() * 0.48f;
+        artScrimPaint.setShader(new LinearGradient(
+                0f, scrimTop, 0f, rect.bottom,
+                0x00000000, (Math.round(0xD9 * alpha) << 24),
+                Shader.TileMode.CLAMP));
+        canvas.drawRect(rect.left, scrimTop, rect.right, rect.bottom, artScrimPaint);
+
+        float padH = 12f * dp * scale;
+        float bottomPad = 10f * dp * scale;
+        boolean hasProgress = item.progressFraction >= 0f;
+        float barHeight = 3f * dp * scale;
+        float textBottom = rect.bottom - bottomPad;
+
+        if (hasProgress) {
+            float barBottom = rect.bottom - bottomPad;
+            float barTop = barBottom - barHeight;
+            float barLeft = rect.left + padH;
+            float barRight = rect.right - padH;
+            float barRadius = barHeight * 0.5f;
+            progressTrackPaint.setAlpha(Math.round(0x66 * alpha));
+            progressFillPaint.setAlpha(contentAlpha);
+            canvas.drawRoundRect(barLeft, barTop, barRight, barBottom, barRadius, barRadius, progressTrackPaint);
+            float fillRight = barLeft + (barRight - barLeft) * item.progressFraction;
+            canvas.drawRoundRect(barLeft, barTop, fillRight, barBottom, barRadius, barRadius, progressFillPaint);
+            textBottom = barTop - 6f * dp * scale;
+        }
+
+        labelPaint.setTextSize(baseLabelSize * scale);
+        labelPaint.setAlpha(contentAlpha);
+        labelPaint.setTextAlign(Paint.Align.LEFT);
+        float maxW = Math.max(0f, rect.width() - padH * 2f);
+        CharSequence ellipsized = TextUtils.ellipsize(item.title, labelPaint, maxW, TextUtils.TruncateAt.END);
+        canvas.drawText(ellipsized, 0, ellipsized.length(), rect.left + padH, textBottom - labelPaint.descent(), labelPaint);
+        labelPaint.setTextAlign(Paint.Align.CENTER);
+
+        canvas.restore();
     }
 
     private void drawCardContent(Canvas canvas, HomeItem item, RectF rect, float scale, float alpha) {
