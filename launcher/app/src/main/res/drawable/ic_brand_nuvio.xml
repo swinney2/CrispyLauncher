@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Brand mark: Nuvio (corrected triangular loop per reference 17), tinted white. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="@color/crispy_color_icon_primary"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M6,5.2C6,3.7 7.6,2.8 8.9,3.6L19.1,9.9C20.4,10.7 20.4,12.5 19.1,13.3L8.9,19.6C7.6,20.4 6,19.5 6,18V5.2Z" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="@color/crispy_color_icon_primary"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M9.6,9.2L14.8,11.6L9.6,14V9.2Z" />
+</vector>

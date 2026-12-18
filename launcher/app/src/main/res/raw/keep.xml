@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- app_banners names drawables at run time, which resource shrinking cannot see: keep every banner_*. -->
+<!-- Preserve dynamically resolved Inter fonts (loaded via UiFont / string refs) and Phase 1
+     foundation drawables/tokens under shrinkResources=true. -->
 <resources xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@drawable/banner_*" />
+    tools:keep="@font/inter,@font/inter_regular,@font/inter_bold,@drawable/ic_brand_*,@drawable/ic_crispy_*,@drawable/crispy_*" />

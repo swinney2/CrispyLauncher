@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- CrispyLauncher canonical design tokens.
+     Matte-first defaults; frosted-glass opacity/tint defaults are added in Phase 8 over real backdrops.
+     All names are crispy_-prefixed to stay cleanly separated from legacy upstream resources. -->
+<resources>
+    <!-- Palette: near-black base, matte charcoal surfaces, crisp white focus -->
+    <color name="crispy_color_bg">#FF0A0A0C</color>
+    <color name="crispy_color_surface">#FF16171A</color>
+    <color name="crispy_color_surface_elevated">#FF1E2024</color>
+    <color name="crispy_color_surface_subtle">#FF26282E</color>
+    <color name="crispy_color_scrim_backdrop">#B80A0A0C</color>
+    <color name="crispy_color_scrim_modal">#CC000000</color>
+    <color name="crispy_color_divider">#26FFFFFF</color>
+
+    <!-- Text & icon foregrounds -->
+    <color name="crispy_color_text_primary">#FFFFFFFF</color>
+    <color name="crispy_color_text_secondary">#B3FFFFFF</color>
+    <color name="crispy_color_text_muted">#73FFFFFF</color>
+    <color name="crispy_color_icon_primary">#FFFFFFFF</color>
+    <color name="crispy_color_icon_secondary">#B3FFFFFF</color>
+
+    <!-- Focus indicators (always opaque, even over frosted glass in Phase 8) -->
+    <color name="crispy_color_focus_outline">#FFFFFFFF</color>
+    <color name="crispy_color_focus_dot">#FFFFFFFF</color>
+
+    <!-- TV safe-area insets (1920x1080 reference canvas) -->
+    <dimen name="crispy_safe_margin_horizontal">48dp</dimen>
+    <dimen name="crispy_safe_margin_vertical">28dp</dimen>
+
+    <!-- Spacing scale -->
+    <dimen name="crispy_space_xs">4dp</dimen>
+    <dimen name="crispy_space_sm">8dp</dimen>
+    <dimen name="crispy_space_md">16dp</dimen>
+    <dimen name="crispy_space_lg">24dp</dimen>
+    <dimen name="crispy_space_xl">32dp</dimen>
+    <dimen name="crispy_space_xxl">48dp</dimen>
+
+    <!-- Corner radii -->
+    <dimen name="crispy_radius_card">14dp</dimen>
+    <dimen name="crispy_radius_panel">18dp</dimen>
+    <dimen name="crispy_radius_button">10dp</dimen>
+    <dimen name="crispy_radius_pill">999dp</dimen>
+
+    <!-- Focus outline & dot geometry -->
+    <dimen name="crispy_focus_stroke_width">2dp</dimen>
+    <dimen name="crispy_focus_dot_size">5dp</dimen>
+    <dimen name="crispy_focus_dot_margin_top">8dp</dimen>
+
+    <!-- Component & icon sizes -->
+    <dimen name="crispy_header_button_size">40dp</dimen>
+    <dimen name="crispy_icon_header_size">20dp</dimen>
+    <dimen name="crispy_icon_card_size">44dp</dimen>
+    <dimen name="crispy_icon_menu_size">20dp</dimen>
+
+    <!-- Typography scale (Inter Regular & Inter Bold only) -->
+    <dimen name="crispy_text_hero_title">36sp</dimen>
+    <dimen name="crispy_text_hero_subtitle">15sp</dimen>
+    <dimen name="crispy_text_row_switcher">15sp</dimen>
+    <dimen name="crispy_text_card_label">14sp</dimen>
+    <dimen name="crispy_text_header">15sp</dimen>
+    <dimen name="crispy_text_section_title">20sp</dimen>
+    <dimen name="crispy_text_body">15sp</dimen>
+    <dimen name="crispy_text_caption">12sp</dimen>
+</resources>
