@@ -22,6 +22,7 @@ Always read `AGENTS.md` and `docs/crispy/` before making changes. Work on one ph
 
 - **`docs/crispy/` is the spec.** Follow `UI_UX_Implementation_Notes.md` and `CrispyLauncher master plan.md` for all screens, geometry, and behaviour. Where the frosted-glass rules override the matte screenshots, the frosted-glass rules win.
 - **Use Inter only.** Use Inter Regular and Inter Bold everywhere, replacing Outfit. Keep the same font size and weight across card labels.
+- **Use American English everywhere.** All UI labels, menus, settings, and messages use American English spelling (`Favorites`, `Favorite`, `Customize`, `Color`, `Center`, `Behavior`).
 - **Never use official app banners.** App cards use dark tiles with a centred white mark and the app name underneath in Inter. Brand marks (YouTube, Nuvio, Spotify, Audible, RetroArch) come from Simple Icons (CC0) tinted white, falling back to the app's own icon tinted white (never redrawn by hand). Generic and console icons use thin/light white vector drawables on a 24×24 grid with consistent stroke weight matching reference 17 (`Nuvio and RetroArch icon refinements.png`).
 - **Keep one focus target at a time.** Only one D-pad focus target may be active at any moment. True focus is distinct from selected row or filter state. Use a crisp, opaque thin white focus outline (plus a tiny dot for the centred Home item). Modal dialogs, context menus, and popovers must trap focus and restore it to the exact prior item on Back. Never depend on mouse or touch input on TV.
 - **Never fake progress, resume, or voice search.**

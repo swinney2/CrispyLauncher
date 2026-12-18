@@ -123,10 +123,10 @@ public final class CrispyHomeController {
             public void onToggleFavourite(HomeItem item) {
                 if (item.packageName == null) return;
                 boolean nowFav = appPrefs.toggleAppFavourite(item.packageName);
-                reloadAppsRow(item.packageName);
+                reloadAppsAndFavorites(item.packageName);
                 Toast.makeText(
                         activity,
-                        nowFav ? item.title + " added to favourites" : item.title + " removed from favourites",
+                        nowFav ? item.title + " added to favorites" : item.title + " removed from favorites",
                         Toast.LENGTH_SHORT
                 ).show();
             }
@@ -180,8 +180,9 @@ public final class CrispyHomeController {
             clockReceiverRegistered = true;
         }
         if (!appContextMenu.isShowing() && !carousel.isReorderMode()) {
-            HomeItem current = activeRow == HomeRow.APPS ? carousel.getSelectedItem() : null;
-            reloadAppsRow(current != null ? current.packageName : null);
+            HomeItem current = (activeRow == HomeRow.APPS || activeRow == HomeRow.FAVOURITES)
+                    ? carousel.getSelectedItem() : null;
+            reloadAppsAndFavorites(current != null ? current.packageName : null);
         }
     }
 
@@ -231,31 +232,42 @@ public final class CrispyHomeController {
     private void initRows() {
         rowData.put(HomeRow.APPS, AppCatalog.loadVisibleApps(activity, appPrefs));
         savedRowIndex.put(HomeRow.APPS, 0);
+        rowData.put(HomeRow.FAVOURITES, AppCatalog.loadFavoriteApps(activity, appPrefs));
+        savedRowIndex.put(HomeRow.FAVOURITES, 0);
 
-        // Other 4 rows stay honest until their dedicated phases (never fake progress or resume).
+        // Other 3 rows stay honest until their dedicated phases (never fake progress or resume).
         rowData.put(HomeRow.CONTINUE_WATCHING, new ArrayList<>());
         rowData.put(HomeRow.GAMES, new ArrayList<>());
         rowData.put(HomeRow.CONTINUE_PLAYING, new ArrayList<>());
-        rowData.put(HomeRow.FAVOURITES, new ArrayList<>());
     }
 
-    private void reloadAppsRow(String focusPackage) {
+    private void reloadAppsAndFavorites(String focusPackage) {
         List<HomeItem> apps = AppCatalog.loadVisibleApps(activity, appPrefs);
         rowData.put(HomeRow.APPS, apps);
 
-        int idx = 0;
-        if (focusPackage != null) {
-            for (int i = 0; i < apps.size(); i++) {
-                if (focusPackage.equals(apps.get(i).packageName)) {
-                    idx = i;
-                    break;
-                }
+        int appIdx = findPackageIndex(apps, focusPackage, savedRowIndex.getOrDefault(HomeRow.APPS, 0));
+        savedRowIndex.put(HomeRow.APPS, appIdx);
+
+        List<HomeItem> favs = AppCatalog.loadFavoriteApps(activity, appPrefs);
+        rowData.put(HomeRow.FAVOURITES, favs);
+        int favIdx = findPackageIndex(favs, focusPackage, savedRowIndex.getOrDefault(HomeRow.FAVOURITES, 0));
+        savedRowIndex.put(HomeRow.FAVOURITES, favIdx);
+
+        if (activeRow == HomeRow.APPS) {
+            carousel.setItems(apps, appIdx, HomeRow.APPS.emptyHint);
+        } else if (activeRow == HomeRow.FAVOURITES) {
+            carousel.setItems(favs, favIdx, HomeRow.FAVOURITES.emptyHint);
+        }
+    }
+
+    private static int findPackageIndex(List<HomeItem> list, String pkg, int fallback) {
+        if (list.isEmpty()) return 0;
+        if (pkg != null) {
+            for (int i = 0; i < list.size(); i++) {
+                if (pkg.equals(list.get(i).packageName)) return i;
             }
         }
-        savedRowIndex.put(HomeRow.APPS, idx);
-        if (activeRow == HomeRow.APPS) {
-            carousel.setItems(apps, idx, HomeRow.APPS.emptyHint);
-        }
+        return Math.max(0, Math.min(fallback, list.size() - 1));
     }
 
     private void reloadAppsRowAtIndex(int targetIndex) {

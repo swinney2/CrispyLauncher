@@ -125,7 +125,7 @@ public final class AppCatalog {
         List<HomeItem> items = new ArrayList<>(sorted.size());
         for (AppEntry entry : sorted) {
             boolean fav = prefs.isAppFavourite(entry.packageName);
-            String subtitle = fav ? "Favourite \u00B7 Press OK to open" : "Hold OK for options";
+            String subtitle = fav ? "Favorite \u00B7 Press OK to open" : "Hold OK for options";
             Drawable icon = loadUniformIcon(context, pm, entry.packageName);
             Integer tintObj = CORE_BACKDROP_TINTS.get(entry.packageName);
             int tint = tintObj != null ? tintObj : DEFAULT_BACKDROP_TINT;
@@ -134,6 +134,41 @@ public final class AppCatalog {
                     HomeItem.Kind.APP,
                     entry.label,
                     subtitle,
+                    entry.packageName,
+                    icon,
+                    tint
+            ));
+        }
+        return items;
+    }
+
+    /**
+     * Returns favorited apps in the order they were pinned, ready for the Favorites row.
+     */
+    public static List<HomeItem> loadFavoriteApps(Context context, AppPrefsStore prefs) {
+        List<String> favIds = prefs.getFavourites();
+        if (favIds.isEmpty()) return new ArrayList<>();
+
+        PackageManager pm = context.getPackageManager();
+        String selfPkg = context.getPackageName();
+        Map<String, AppEntry> discovered = new LinkedHashMap<>();
+        queryByCategory(pm, Intent.CATEGORY_LEANBACK_LAUNCHER, selfPkg, discovered);
+        queryByCategory(pm, Intent.CATEGORY_LAUNCHER, selfPkg, discovered);
+
+        List<HomeItem> items = new ArrayList<>();
+        for (String id : favIds) {
+            if (id == null || !id.startsWith("app:")) continue;
+            String pkg = id.substring(4);
+            AppEntry entry = discovered.get(pkg);
+            if (entry == null) continue;
+            Drawable icon = loadUniformIcon(context, pm, entry.packageName);
+            Integer tintObj = CORE_BACKDROP_TINTS.get(entry.packageName);
+            int tint = tintObj != null ? tintObj : DEFAULT_BACKDROP_TINT;
+            items.add(new HomeItem(
+                    id,
+                    HomeItem.Kind.APP,
+                    entry.label,
+                    "Favorite \u00B7 Press OK to open",
                     entry.packageName,
                     icon,
                     tint
