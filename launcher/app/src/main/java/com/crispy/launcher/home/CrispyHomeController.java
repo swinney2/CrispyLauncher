@@ -1017,7 +1017,7 @@ public final class CrispyHomeController {
             ConsolePlatform cp = ConsolePlatform.fromId(item.id);
             if (cp != null) {
                 tintColor = cp.backdropTint;
-                consoleTintBlend = 0.50f;
+                consoleTintBlend = 0.40f;
                 GameEntry heroGame = gameStore.getLastPlayedForPlatform(cp);
                 if (heroGame == null) {
                     List<GameEntry> consoleGames = gameStore.getGamesForPlatform(cp);
@@ -1038,7 +1038,7 @@ public final class CrispyHomeController {
                             if (activeRow == HomeRow.GAMES && focused != null && consoleId.equals(focused.id)
                                     && requestedKey != null && requestedKey.equals(k)
                                     && bmp != null && !bmp.isRecycled()) {
-                                updateBackdropArtwork(k, bmp, consoleTint, 0.50f, false);
+                                updateBackdropArtwork(k, bmp, consoleTint, 0.40f, false);
                             }
                         });
                     }

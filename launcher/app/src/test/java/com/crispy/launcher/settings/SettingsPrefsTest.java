@@ -79,4 +79,24 @@ public class SettingsPrefsTest {
         assertEquals(0.75f, SettingsPrefsStore.BlurLevel.MEDIUM.scale, 0.001f);
         assertEquals(1.0f, SettingsPrefsStore.BlurLevel.HIGH.scale, 0.001f);
     }
+
+    @Test
+    public void migratesUntouchedLegacyBackdropColorDefaultsAndKeepsCustomValues() {
+        assertEquals(-1, SettingsPrefsStore.migrateLegacyBackdropColor(
+                com.crispy.launcher.media.BackdropLook.CINEMATIC, 150));
+        assertEquals(-1, SettingsPrefsStore.migrateLegacyBackdropColor(
+                com.crispy.launcher.media.BackdropLook.QUIETER, 130));
+        assertEquals(-1, SettingsPrefsStore.migrateLegacyBackdropColor(
+                com.crispy.launcher.media.BackdropLook.MORE_GLOW, 170));
+        assertEquals(-1, SettingsPrefsStore.migrateLegacyBackdropColor(
+                com.crispy.launcher.media.BackdropLook.CINEMATIC, -1));
+
+        // User-customized values are preserved untouched
+        assertEquals(110, SettingsPrefsStore.migrateLegacyBackdropColor(
+                com.crispy.launcher.media.BackdropLook.CINEMATIC, 110));
+        assertEquals(160, SettingsPrefsStore.migrateLegacyBackdropColor(
+                com.crispy.launcher.media.BackdropLook.QUIETER, 160));
+        assertEquals(190, SettingsPrefsStore.migrateLegacyBackdropColor(
+                com.crispy.launcher.media.BackdropLook.MORE_GLOW, 190));
+    }
 }

@@ -72,6 +72,7 @@ public final class SettingsPrefsStore {
     private static final String KEY_BACKDROP_BRIGHTNESS_SCALE = "appearance_backdrop_brightness_scale";
     private static final String KEY_BACKDROP_BLOOM = "appearance_backdrop_bloom";
     private static final String KEY_BACKDROP_COLOR = "appearance_backdrop_color";
+    private static final String KEY_BACKDROP_COLOR_V2_MIGRATED = "appearance_backdrop_color_v2_migrated";
     private static final String KEY_BACKDROP_EDGE_FADE = "appearance_backdrop_edge_fade";
     private static final String KEY_SHOW_STATUS_BAR = "appearance_show_status_bar";
 
@@ -79,6 +80,28 @@ public final class SettingsPrefsStore {
 
     public SettingsPrefsStore(Context context) {
         this.prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        migrateLegacyBackdropColorIfNeeded();
+    }
+
+    private void migrateLegacyBackdropColorIfNeeded() {
+        if (prefs.getBoolean(KEY_BACKDROP_COLOR_V2_MIGRATED, false)) return;
+        SharedPreferences.Editor editor = prefs.edit();
+        int raw = prefs.getInt(KEY_BACKDROP_COLOR, -1);
+        int migrated = migrateLegacyBackdropColor(getBackdropLook(), raw);
+        if (migrated < 0 && raw >= 0) {
+            editor.remove(KEY_BACKDROP_COLOR);
+        }
+        editor.putBoolean(KEY_BACKDROP_COLOR_V2_MIGRATED, true).apply();
+    }
+
+    /**
+     * Pure testable migration helper: returns -1 (reset to new Look default) if savedRawColor
+     * matched the active Look's old default, otherwise returns savedRawColor untouched.
+     */
+    public static int migrateLegacyBackdropColor(BackdropLook activeLook, int savedRawColor) {
+        if (savedRawColor < 0) return -1;
+        BackdropLook look = activeLook != null ? activeLook : BackdropLook.CINEMATIC;
+        return savedRawColor == look.legacyColorPct ? -1 : savedRawColor;
     }
 
     public List<HomeRow> getRowOrder() {

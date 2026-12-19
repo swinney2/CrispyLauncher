@@ -14,7 +14,7 @@ public class BackdropUpgradeTest {
         assertEquals(0.7f, cin.blurPct, 0.001f);
         assertEquals(1.10f, cin.bright, 0.001f);
         assertEquals(0.85f, cin.auto, 0.001f);
-        assertEquals(1.50f, cin.color, 0.001f);
+        assertEquals(1.25f, cin.color, 0.001f);
         assertEquals(0.70f, cin.bloom, 0.001f);
         assertEquals(3.5f, cin.spreadPct, 0.001f);
         assertEquals(0.30f, cin.cutoff, 0.001f);
@@ -27,7 +27,7 @@ public class BackdropUpgradeTest {
         assertEquals(2.4f, quiet.blurPct, 0.001f);
         assertEquals(0.55f, quiet.bright, 0.001f);
         assertEquals(0.90f, quiet.auto, 0.001f);
-        assertEquals(1.30f, quiet.color, 0.001f);
+        assertEquals(1.15f, quiet.color, 0.001f);
         assertEquals(0.45f, quiet.bloom, 0.001f);
         assertEquals(6.0f, quiet.spreadPct, 0.001f);
         assertEquals(0.40f, quiet.cutoff, 0.001f);
@@ -40,7 +40,7 @@ public class BackdropUpgradeTest {
         assertEquals(1.1f, glow.blurPct, 0.001f);
         assertEquals(1.15f, glow.bright, 0.001f);
         assertEquals(0.75f, glow.auto, 0.001f);
-        assertEquals(1.70f, glow.color, 0.001f);
+        assertEquals(1.40f, glow.color, 0.001f);
         assertEquals(1.50f, glow.bloom, 0.001f);
         assertEquals(5.0f, glow.spreadPct, 0.001f);
         assertEquals(0.25f, glow.cutoff, 0.001f);
