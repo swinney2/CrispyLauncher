@@ -333,11 +333,23 @@ public final class TaperedCarouselView extends View {
             artPaint.setAlpha(contentAlpha);
             canvas.drawBitmap(bmp, artSrcRect, artDstRect, artPaint);
         } else if (item.kind == HomeItem.Kind.GAME && bmpAspect > rectAspect) {
-            // Keep banner lettering intact. The lower edge fades into the label area.
+            // Keep wide banner lettering uncropped and fade its bottom edge smoothly into the card fill.
             artSrcRect.set(0, 0, bmp.getWidth(), bmp.getHeight());
-            artDstRect.set(rect.left, rect.top, rect.right, rect.top + rect.width() / bmpAspect);
+            float artBottom = rect.top + rect.width() / bmpAspect;
+            artDstRect.set(rect.left, rect.top, rect.right, artBottom);
             artPaint.setAlpha(contentAlpha);
             canvas.drawBitmap(bmp, artSrcRect, artDstRect, artPaint);
+            if (artBottom < rect.bottom - 1f) {
+                float fadeHeight = Math.max(8f * dp * scale, artDstRect.height() * 0.28f);
+                float fadeTop = Math.max(rect.top, artBottom - fadeHeight);
+                int baseRgb = cardFillPaint.getColor() & 0x00FFFFFF;
+                int fadeEndColor = (Math.round(0xFF * alpha) << 24) | baseRgb;
+                artScrimPaint.setShader(new LinearGradient(
+                        0f, fadeTop, 0f, artBottom,
+                        baseRgb, fadeEndColor,
+                        Shader.TileMode.CLAMP));
+                canvas.drawRect(rect.left, fadeTop, rect.right, artBottom + 1f, artScrimPaint);
+            }
         } else {
             // Landscape gameplay snap or 16:9 TV/movie poster: lush full-bleed edge-to-edge center-crop.
             if (bmpAspect > rectAspect) {

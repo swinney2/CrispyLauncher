@@ -45,7 +45,7 @@ Keep # and A–Z in fixed slots below the header, including in Recent and empty 
 
 **Adaptive layouts.** Android TV and D-pad remain primary. The same material controls may use touch sliders and native keyboard on phones/tablets; preserve focus semantics on TV and respect reduced-motion preferences.
 
-**Suggested starting defaults.** Frosted glass On; surface opacity 65%; backdrop On; backdrop blur High; brightness 25%. These are recommended starting values, not hard-coded limits. Tune against real TV hardware and artwork.
+**Suggested starting defaults.** Frosted glass On; surface opacity 65%; backdrop On; look Cinematic; backdrop blur High (1.0× look sigma); brightness 100% of active look (range 25–150%, stored under `appearance_backdrop_brightness_scale`); bloom, color, and edge fade default to the active look's values. Edge fade adjusts only edge alpha (`e`) while keeping `bars` and `title` protection locked to the look's own values. Backdrop bitmaps render at full alpha through a cached Gaussian/bloom/shadow-deepen pipeline with Bayer 4×4 dithering and a `#04070D` procedural dark overlay plus subtle static screen-resolution grain. Home → Games console tiles blend 50% of the platform's `backdropTint` hue into the filtered art; colorless art (such as Game Boy screenshots) is tinted with a visible lifted platform hue. Tune against real TV hardware and artwork.
 
 ## Reference gallery
 

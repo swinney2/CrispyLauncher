@@ -31,7 +31,7 @@ Always read `AGENTS.md` and `docs/crispy/` before making changes. Work on one ph
   - Never show video-style progress bars on games. Show **Resume** on a game only when an accessible, valid emulator save state is actually verified; otherwise launch normally.
   - Hide or disable voice search unless supported by real Android TV input/voice hooks.
   - Show only truthful Wi-Fi status, scan counts, and determinate/indeterminate scan progress.
-- **Frosted glass & performance.** Build matte first (Phases 1–7), then add the toggleable frosted-glass system in Phase 8 using a single cached downsampled blurred backdrop rather than expensive per-card live blur passes. Keep the glass toggle and surface opacity slider global and persistent; text, icons, focus outlines, and media/game artwork remain opaque.
+- **Frosted glass & performance.** Build matte first (Phases 1–7), then add the toggleable frosted-glass system in Phase 8 using a single cached downsampled atmospheric backdrop (`320×180`, Look `Cinematic` default, Gaussian blur/bloom/shadow-deepen, Bayer dithering, `#04070D` procedural overlay with static grain, full `ImageView` alpha) rather than expensive per-card live blur passes. Keep the glass toggle, surface opacity slider, and backdrop look/bloom/color/edge-fade controls global and persistent; text, icons, focus outlines, and media/game artwork remain opaque. Never add glow to glass panels.
 - **Build & verification.** Target JDK 17, Android SDK platform 34, and build-tools 34.0.0 (`minSdk` 26). Before finishing a phase that touches `launcher/`, run `./gradlew --no-daemon testReleaseUnitTest lintRelease assembleRelease` (or `.\gradlew.bat` on Windows) with zero lint errors, and install/test on the real TV with the physical remote.
 
 ---

@@ -20,6 +20,7 @@ import android.widget.Toast;
 import com.crispy.launcher.apps.AppPrefsStore;
 import com.crispy.launcher.home.CrispyGlassSurface;
 import com.crispy.launcher.home.HomeRow;
+import com.crispy.launcher.media.BackdropLook;
 import com.gathin.tvhome.R;
 
 import java.text.SimpleDateFormat;
@@ -64,6 +65,7 @@ public final class CrispySettingsActivity extends Activity {
 
     /** Currently active click-to-adjust row (null when browsing normally). */
     private AdjustableRow activeAdjustRow = null;
+    private final List<AdjustableRow> appearanceAdjustRows = new ArrayList<>();
 
     private Typeface interRegular;
     private Typeface interBold;
@@ -266,6 +268,7 @@ public final class CrispySettingsActivity extends Activity {
         }
         rightHeading.setText(section.label);
         rightContent.removeAllViews();
+        appearanceAdjustRows.clear();
 
         switch (section) {
             case APPEARANCE:
@@ -306,6 +309,21 @@ public final class CrispySettingsActivity extends Activity {
         );
 
         addAdjustableRow(
+                "Look",
+                true,
+                () -> settingsStore.getBackdropLook().label,
+                delta -> {
+                    BackdropLook next = delta > 0
+                            ? settingsStore.getBackdropLook().next()
+                            : settingsStore.getBackdropLook().prev();
+                    settingsStore.setBackdropLook(next);
+                    for (AdjustableRow adj : appearanceAdjustRows) {
+                        adj.refreshText();
+                    }
+                }
+        );
+
+        addAdjustableRow(
                 "Backdrop blur",
                 true,
                 () -> settingsStore.getBackdropBlur().label,
@@ -324,8 +342,29 @@ public final class CrispySettingsActivity extends Activity {
                 delta -> settingsStore.setBackdropBrightness(settingsStore.getBackdropBrightness() + delta * 5)
         );
 
+        addAdjustableRow(
+                "Bloom",
+                true,
+                () -> settingsStore.getBackdropBloom() + "%",
+                delta -> settingsStore.setBackdropBloom(settingsStore.getBackdropBloom() + delta * 10)
+        );
+
+        addAdjustableRow(
+                "Color",
+                true,
+                () -> settingsStore.getBackdropColor() + "%",
+                delta -> settingsStore.setBackdropColor(settingsStore.getBackdropColor() + delta * 10)
+        );
+
+        addAdjustableRow(
+                "Edge fade",
+                true,
+                () -> settingsStore.getBackdropEdgeFade() + "%",
+                delta -> settingsStore.setBackdropEdgeFade(settingsStore.getBackdropEdgeFade() + delta * 5)
+        );
+
         boolean statusBar = settingsStore.isStatusBarShown();
-        int statusIdx = glassOn ? 4 : 3;
+        int statusIdx = glassOn ? 8 : 7;
         addToggleOrActionRow("Show status bar", statusBar ? "On" : "Off", true, () -> {
             settingsStore.setStatusBarShown(!settingsStore.isStatusBarShown());
             selectSection(Section.APPEARANCE, statusIdx);
@@ -502,6 +541,7 @@ public final class CrispySettingsActivity extends Activity {
             valueTv.setTextAppearance(R.style.TextAppearance_Crispy_HeroSubtitle);
             valueTv.setTextColor(enabled ? colorSecondary : colorMuted);
             row.addView(valueTv);
+            appearanceAdjustRows.add(this);
             refreshText();
 
             if (enabled) {

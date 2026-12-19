@@ -52,4 +52,31 @@ public class SettingsPrefsTest {
         ));
         assertTrue(SettingsPrefsStore.canHideRow(HomeRow.GAMES, hiddenThree));
     }
+
+    @Test
+    public void clampsBackdropPreferenceRanges() {
+        assertEquals(25, SettingsPrefsStore.clampBrightnessScale(0));
+        assertEquals(100, SettingsPrefsStore.clampBrightnessScale(100));
+        assertEquals(150, SettingsPrefsStore.clampBrightnessScale(200));
+
+        assertEquals(0, SettingsPrefsStore.clampBloom(-10));
+        assertEquals(70, SettingsPrefsStore.clampBloom(70));
+        assertEquals(200, SettingsPrefsStore.clampBloom(250));
+
+        assertEquals(50, SettingsPrefsStore.clampColor(10));
+        assertEquals(150, SettingsPrefsStore.clampColor(150));
+        assertEquals(200, SettingsPrefsStore.clampColor(300));
+
+        assertEquals(0, SettingsPrefsStore.clampEdgeFade(-5));
+        assertEquals(95, SettingsPrefsStore.clampEdgeFade(95));
+        assertEquals(100, SettingsPrefsStore.clampEdgeFade(120));
+    }
+
+    @Test
+    public void blurLevelScalesMatchSpec() {
+        assertEquals(0f, SettingsPrefsStore.BlurLevel.OFF.scale, 0.001f);
+        assertEquals(0.5f, SettingsPrefsStore.BlurLevel.LOW.scale, 0.001f);
+        assertEquals(0.75f, SettingsPrefsStore.BlurLevel.MEDIUM.scale, 0.001f);
+        assertEquals(1.0f, SettingsPrefsStore.BlurLevel.HIGH.scale, 0.001f);
+    }
 }

@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 import com.crispy.launcher.home.HomeRow;
+import com.crispy.launcher.media.BackdropLook;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -16,24 +17,28 @@ import java.util.Set;
  * Defaults follow docs/crispy/UI_UX_Implementation_Notes.md:
  * - Frosted glass: On (default true)
  * - Surface opacity: 65% (0-100%, 5% steps)
- * - Backdrop blur: High
- * - Backdrop brightness: 25% (0-100%, 5% steps)
+ * - Backdrop look: Cinematic
+ * - Backdrop blur: High (1.0x look sigma)
+ * - Backdrop brightness: 100% of active look's brightness (25-150%, 5% steps)
+ * - Bloom, Color, Edge fade: default to active look's own values
  * - Home rows: all 5 visible in canonical order (at least 1 row must always stay visible)
  */
 public final class SettingsPrefsStore {
 
     public enum BlurLevel {
-        OFF("Off", 0),
-        LOW("Low", 8),
-        MEDIUM("Medium", 16),
-        HIGH("High", 24);
+        OFF("Off", 0, 0f),
+        LOW("Low", 8, 0.5f),
+        MEDIUM("Medium", 16, 0.75f),
+        HIGH("High", 24, 1.0f);
 
         public final String label;
         public final int radius;
+        public final float scale;
 
-        BlurLevel(String label, int radius) {
+        BlurLevel(String label, int radius, float scale) {
             this.label = label;
             this.radius = radius;
+            this.scale = scale;
         }
 
         public static BlurLevel fromName(String name) {
@@ -62,8 +67,12 @@ public final class SettingsPrefsStore {
     private static final String KEY_FROSTED_GLASS = "appearance_frosted_glass";
     private static final String KEY_SURFACE_OPACITY = "appearance_surface_opacity";
     private static final String KEY_BACKDROP_ENABLED = "appearance_backdrop_enabled";
+    private static final String KEY_BACKDROP_LOOK = "appearance_backdrop_look";
     private static final String KEY_BACKDROP_BLUR = "appearance_backdrop_blur";
-    private static final String KEY_BACKDROP_BRIGHTNESS = "appearance_backdrop_brightness";
+    private static final String KEY_BACKDROP_BRIGHTNESS_SCALE = "appearance_backdrop_brightness_scale";
+    private static final String KEY_BACKDROP_BLOOM = "appearance_backdrop_bloom";
+    private static final String KEY_BACKDROP_COLOR = "appearance_backdrop_color";
+    private static final String KEY_BACKDROP_EDGE_FADE = "appearance_backdrop_edge_fade";
     private static final String KEY_SHOW_STATUS_BAR = "appearance_show_status_bar";
 
     private final SharedPreferences prefs;
@@ -166,6 +175,21 @@ public final class SettingsPrefsStore {
         prefs.edit().putBoolean(KEY_BACKDROP_ENABLED, enabled).apply();
     }
 
+    public BackdropLook getBackdropLook() {
+        return BackdropLook.fromName(prefs.getString(KEY_BACKDROP_LOOK, BackdropLook.CINEMATIC.name()));
+    }
+
+    /** Switches Look and resets Bloom, Color, and Edge fade to that Look's own values. */
+    public void setBackdropLook(BackdropLook look) {
+        BackdropLook safe = look != null ? look : BackdropLook.CINEMATIC;
+        prefs.edit()
+                .putString(KEY_BACKDROP_LOOK, safe.name())
+                .remove(KEY_BACKDROP_BLOOM)
+                .remove(KEY_BACKDROP_COLOR)
+                .remove(KEY_BACKDROP_EDGE_FADE)
+                .apply();
+    }
+
     public BlurLevel getBackdropBlur() {
         return BlurLevel.fromName(prefs.getString(KEY_BACKDROP_BLUR, BlurLevel.HIGH.name()));
     }
@@ -174,12 +198,41 @@ public final class SettingsPrefsStore {
         prefs.edit().putString(KEY_BACKDROP_BLUR, level.name()).apply();
     }
 
+    /** Scales the active Look's brightness (25-150%, default 100%). Stored under a new key. */
     public int getBackdropBrightness() {
-        return clampPercent(prefs.getInt(KEY_BACKDROP_BRIGHTNESS, 25));
+        return clampBrightnessScale(prefs.getInt(KEY_BACKDROP_BRIGHTNESS_SCALE, 100));
     }
 
     public void setBackdropBrightness(int percent) {
-        prefs.edit().putInt(KEY_BACKDROP_BRIGHTNESS, clampPercent(percent)).apply();
+        prefs.edit().putInt(KEY_BACKDROP_BRIGHTNESS_SCALE, clampBrightnessScale(percent)).apply();
+    }
+
+    public int getBackdropBloom() {
+        int raw = prefs.getInt(KEY_BACKDROP_BLOOM, -1);
+        return clampBloom(raw < 0 ? getBackdropLook().bloomPct() : raw);
+    }
+
+    public void setBackdropBloom(int percent) {
+        prefs.edit().putInt(KEY_BACKDROP_BLOOM, clampBloom(percent)).apply();
+    }
+
+    public int getBackdropColor() {
+        int raw = prefs.getInt(KEY_BACKDROP_COLOR, -1);
+        return clampColor(raw < 0 ? getBackdropLook().colorPct() : raw);
+    }
+
+    public void setBackdropColor(int percent) {
+        prefs.edit().putInt(KEY_BACKDROP_COLOR, clampColor(percent)).apply();
+    }
+
+    /** Edge fade (0-100%, default active Look's edge). Affects only edge alpha, never bars or title. */
+    public int getBackdropEdgeFade() {
+        int raw = prefs.getInt(KEY_BACKDROP_EDGE_FADE, -1);
+        return clampEdgeFade(raw < 0 ? getBackdropLook().edgePct() : raw);
+    }
+
+    public void setBackdropEdgeFade(int percent) {
+        prefs.edit().putInt(KEY_BACKDROP_EDGE_FADE, clampEdgeFade(percent)).apply();
     }
 
     public boolean isStatusBarShown() {
@@ -193,6 +246,22 @@ public final class SettingsPrefsStore {
     // ---- Pure testable helpers -------------------------------------------------------------------
 
     public static int clampPercent(int value) {
+        return Math.max(0, Math.min(100, value));
+    }
+
+    public static int clampBrightnessScale(int value) {
+        return Math.max(25, Math.min(150, value));
+    }
+
+    public static int clampBloom(int value) {
+        return Math.max(0, Math.min(200, value));
+    }
+
+    public static int clampColor(int value) {
+        return Math.max(50, Math.min(200, value));
+    }
+
+    public static int clampEdgeFade(int value) {
         return Math.max(0, Math.min(100, value));
     }
 

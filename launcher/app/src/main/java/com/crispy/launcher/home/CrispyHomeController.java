@@ -34,6 +34,8 @@ import com.crispy.launcher.games.LemuroidLauncher;
 import com.crispy.launcher.games.RelativeTime;
 import com.crispy.launcher.media.ArtPreloader;
 import com.crispy.launcher.media.ArtworkSlot;
+import com.crispy.launcher.media.BackdropOverlayView;
+import com.crispy.launcher.media.BackdropParams;
 import com.crispy.launcher.media.ContinueWatchingItem;
 import com.crispy.launcher.media.ContinueWatchingRepository;
 import com.crispy.launcher.media.GameArtFetcher;
@@ -71,6 +73,7 @@ public final class CrispyHomeController {
     private final GameLibraryStore gameStore;
     private final SettingsPrefsStore settingsStore;
     private final View backdropTint;
+    private final BackdropOverlayView backdropOverlayView;
     private final CrossfadeBackdropHelper backdropHelper;
     private final ViewGroup mainContent;
     private final TextView headerClock;
@@ -126,9 +129,11 @@ public final class CrispyHomeController {
         activity.setContentView(R.layout.activity_crispy_home);
 
         backdropTint = activity.findViewById(R.id.crispy_backdrop_tint);
+        backdropOverlayView = activity.findViewById(R.id.crispy_backdrop_scrim);
         ImageView backdropImageBack = activity.findViewById(R.id.crispy_backdrop_image_back);
         ImageView backdropImageFront = activity.findViewById(R.id.crispy_backdrop_image);
         backdropHelper = new CrossfadeBackdropHelper(backdropImageBack, backdropImageFront);
+        applyOverlayProfile();
         mainContent = activity.findViewById(R.id.crispy_content);
         headerClock = activity.findViewById(R.id.crispy_header_clock);
         btnSearch = activity.findViewById(R.id.crispy_btn_search);
@@ -804,6 +809,16 @@ public final class CrispyHomeController {
             // Matte fallback: fully opaque charcoal surfaces.
             carousel.setSurfaceOpacityFraction(1.0f);
         }
+        applyOverlayProfile();
+    }
+
+    private void applyOverlayProfile() {
+        if (backdropOverlayView != null) {
+            backdropOverlayView.configure(
+                    BackdropOverlayView.Profile.HOME,
+                    BackdropParams.fromSettings(settingsStore, 0, 0f)
+            );
+        }
     }
 
     private void openSystemSettings(String action) {
@@ -918,7 +933,7 @@ public final class CrispyHomeController {
             heroTitle.setText(activeRow.label);
             heroSubtitle.setText(activeRow.emptyHint);
             animateBackdropColor(defaultBackdropColor);
-            backdropHelper.update(null, null, 1, 0f, false, immediateBackdrop);
+            backdropHelper.update(null, null, null, false, immediateBackdrop);
             return;
         }
         // For console cards, show full platform name in hero (e.g. "Super Nintendo") while card shows shortLabel ("SNES").
@@ -930,11 +945,14 @@ public final class CrispyHomeController {
         // Live Nuvio backdrop & truthful subtitle on Apps row (Screen 01)
         String artKey = item.artworkUri != null ? item.artworkUri : item.id;
         android.graphics.Bitmap artBmp = item.artworkBitmap;
+        int tintColor = item.backdropTintColor;
+        float consoleTintBlend = 0f;
         activeBackdropGameId = null;
         boolean asyncGameBackdrop = false;
         if (item.kind == HomeItem.Kind.GAME) {
             GameEntry game = findGameById(item.id);
             if (game != null) {
+                tintColor = game.platform.backdropTint;
                 activeBackdropGameId = game.id;
                 String bgKey = GameArtFetcher.cacheKeyFor(activity, game, ArtworkSlot.BACKDROP);
                 if (bgKey == null) {
@@ -951,6 +969,7 @@ public final class CrispyHomeController {
                         asyncGameBackdrop = true;
                         final String requestedGameId = game.id;
                         final String requestedKey = bgKey;
+                        final int gameTint = tintColor;
                         ArtPreloader.loadGameBackdrop(activity, game, (g, k, bmp) -> {
                             if (g == null || !requestedGameId.equals(activeBackdropGameId)) return;
                             String currentKey = GameArtFetcher.cacheKeyFor(activity, g, ArtworkSlot.BACKDROP);
@@ -958,9 +977,9 @@ public final class CrispyHomeController {
                                 return;
                             }
                             if (bmp != null && !bmp.isRecycled() && k != null) {
-                                updateBackdropArtwork(k, bmp, false);
+                                updateBackdropArtwork(k, bmp, gameTint, 0f, false);
                             } else {
-                                backdropHelper.update(null, null, 1, 0f, false, false);
+                                backdropHelper.update(null, null, null, false, false);
                             }
                         });
                     }
@@ -986,6 +1005,8 @@ public final class CrispyHomeController {
             // Drive console backdrop from last-played game (or featured game in that console) matching Screen 02
             ConsolePlatform cp = ConsolePlatform.fromId(item.id);
             if (cp != null) {
+                tintColor = cp.backdropTint;
+                consoleTintBlend = 0.50f;
                 GameEntry heroGame = gameStore.getLastPlayedForPlatform(cp);
                 if (heroGame == null) {
                     List<GameEntry> consoleGames = gameStore.getGamesForPlatform(cp);
@@ -1000,12 +1021,13 @@ public final class CrispyHomeController {
                     } else {
                         final String consoleId = item.id;
                         final String requestedKey = lpKey;
+                        final int consoleTint = cp.backdropTint;
                         ArtPreloader.loadAutoGameArt(activity, heroGame, (g, k, bmp) -> {
                             HomeItem focused = carousel.getSelectedItem();
                             if (activeRow == HomeRow.GAMES && focused != null && consoleId.equals(focused.id)
                                     && requestedKey != null && requestedKey.equals(k)
                                     && bmp != null && !bmp.isRecycled()) {
-                                updateBackdropArtwork(k, bmp, false);
+                                updateBackdropArtwork(k, bmp, consoleTint, 0.50f, false);
                             }
                         });
                     }
@@ -1017,9 +1039,9 @@ public final class CrispyHomeController {
         heroSubtitle.setText(subtitleText);
         animateBackdropColor(settingsStore.isBackdropEnabled() ? item.backdropTintColor : defaultBackdropColor);
         if (!asyncGameBackdrop) {
-            updateBackdropArtwork(artKey, artBmp, immediateBackdrop);
+            updateBackdropArtwork(artKey, artBmp, tintColor, consoleTintBlend, immediateBackdrop);
         } else {
-            backdropHelper.update(null, null, 1, 0f, false, immediateBackdrop);
+            backdropHelper.update(null, null, null, false, immediateBackdrop);
         }
     }
 
@@ -1095,10 +1117,9 @@ public final class CrispyHomeController {
         return watching.get(0);
     }
 
-    private void updateBackdropArtwork(String artKey, android.graphics.Bitmap artBmp, boolean immediate) {
-        int radius = settingsStore.getBackdropBlur().radius;
-        float targetAlpha = Math.max(0.05f, Math.min(1f, settingsStore.getBackdropBrightness() / 100f));
-        backdropHelper.update(artKey, artBmp, radius, targetAlpha, settingsStore.isBackdropEnabled(), immediate);
+    private void updateBackdropArtwork(String artKey, android.graphics.Bitmap artBmp, int tintColor, float consoleTintBlend, boolean immediate) {
+        BackdropParams params = BackdropParams.fromSettings(settingsStore, tintColor, consoleTintBlend);
+        backdropHelper.update(artKey, artBmp, params, settingsStore.isBackdropEnabled(), immediate);
     }
 
     private void animateBackdropColor(int targetColor) {

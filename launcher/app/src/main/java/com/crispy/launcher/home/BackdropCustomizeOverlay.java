@@ -8,8 +8,10 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
+import com.crispy.launcher.media.BackdropLook;
 import com.crispy.launcher.settings.SettingsPrefsStore;
 import com.gathin.tvhome.R;
 
@@ -18,9 +20,10 @@ import java.util.List;
 
 /**
  * Live Backdrop & Frosted Glass customization overlay over the real Home screen (Screen 16).
- * For adjustable controls (Surface opacity, Backdrop blur, Backdrop brightness):
- * click OK to enter adjust mode ("◄ value ►"), Left/Right changes live in-place without losing focus,
- * and OK or Back exits adjust mode. Back while browsing closes the overlay and restores carousel focus.
+ * Includes Look, Blur, Brightness (25-150% of look), Bloom, Color, and Edge fade (edge alpha only).
+ * For adjustable controls: click OK to enter adjust mode ("◄ value ►"), Left/Right changes live
+ * in-place without losing focus, and OK or Back exits adjust mode.
+ * Back while browsing closes the overlay and restores carousel focus.
  */
 public final class BackdropCustomizeOverlay {
 
@@ -44,6 +47,7 @@ public final class BackdropCustomizeOverlay {
     private boolean showing = false;
     private int focusedRowIndex = 0;
     private OverlayAdjustRow activeAdjustRow = null;
+    private final List<OverlayAdjustRow> adjustRows = new ArrayList<>();
 
     public BackdropCustomizeOverlay(
             Activity activity,
@@ -83,6 +87,7 @@ public final class BackdropCustomizeOverlay {
             return;
         }
         showing = false;
+        adjustRows.clear();
         overlayHost.removeAllViews();
         overlayHost.setVisibility(View.GONE);
         backgroundContent.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
@@ -91,9 +96,10 @@ public final class BackdropCustomizeOverlay {
 
     private void renderOverlay() {
         activeAdjustRow = null;
+        adjustRows.clear();
 
         FrameLayout scrim = new FrameLayout(activity);
-        scrim.setBackgroundColor(0x33000000);
+        scrim.setBackgroundColor(0x6E000000);
         scrim.setClickable(true);
         scrim.setOnClickListener(v -> {
             activeAdjustRow = null;
@@ -103,11 +109,12 @@ public final class BackdropCustomizeOverlay {
         LinearLayout panel = new LinearLayout(activity);
         panel.setOrientation(LinearLayout.VERTICAL);
         CrispyGlassSurface.applyPanel(panel, activity, settings, 16f);
-        int pad = Math.round(18f * dp);
-        panel.setPadding(pad, Math.round(16f * dp), pad, Math.round(14f * dp));
+        int padH = Math.round(18f * dp);
+        panel.setPadding(padH, Math.round(12f * dp), padH, Math.round(10f * dp));
         FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(
-                Math.round(440f * dp), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL | Gravity.TOP);
-        plp.topMargin = Math.round(32f * dp);
+                Math.round(500f * dp), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL | Gravity.TOP);
+        plp.topMargin = Math.round(16f * dp);
+        plp.bottomMargin = Math.round(16f * dp);
         scrim.addView(panel, plp);
 
         TextView heading = new TextView(activity);
@@ -116,31 +123,50 @@ public final class BackdropCustomizeOverlay {
         heading.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        hlp.bottomMargin = Math.round(10f * dp);
+        hlp.bottomMargin = Math.round(6f * dp);
         panel.addView(heading, hlp);
+
+        ScrollView scroll = new ScrollView(activity);
+        scroll.setFocusable(false);
+        scroll.setVerticalScrollBarEnabled(false);
+        LinearLayout rowsContainer = new LinearLayout(activity);
+        rowsContainer.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(rowsContainer);
+        panel.addView(scroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         boolean glassOn = settings.isFrostedGlassEnabled();
         boolean backdropOn = settings.isBackdropEnabled();
 
         List<View> rows = new ArrayList<>();
-        rows.add(addToggleRow(panel, 0, "Frosted glass", glassOn ? "On" : "Off", true, () -> {
+        rows.add(addToggleRow(rowsContainer, 0, "Frosted glass", glassOn ? "On" : "Off", true, () -> {
             settings.setFrostedGlassEnabled(!settings.isFrostedGlassEnabled());
             focusedRowIndex = 0;
             if (callback != null) callback.onAppearanceChanged();
             renderOverlay();
         }));
-        rows.add(addAdjustRow(panel, 1, "Surface opacity", glassOn,
+        rows.add(addAdjustRow(rowsContainer, 1, "Surface opacity", glassOn,
                 () -> settings.isFrostedGlassEnabled()
                         ? settings.getSurfaceOpacity() + "%"
                         : settings.getSurfaceOpacity() + "% (Off)",
                 delta -> settings.setSurfaceOpacity(settings.getSurfaceOpacity() + delta * 5)));
-        rows.add(addToggleRow(panel, 2, "Show backdrop", backdropOn ? "On" : "Off", true, () -> {
+        rows.add(addToggleRow(rowsContainer, 2, "Show backdrop", backdropOn ? "On" : "Off", true, () -> {
             settings.setBackdropEnabled(!settings.isBackdropEnabled());
             focusedRowIndex = 2;
             if (callback != null) callback.onAppearanceChanged();
             renderOverlay();
         }));
-        rows.add(addAdjustRow(panel, 3, "Backdrop blur", backdropOn,
+        rows.add(addAdjustRow(rowsContainer, 3, "Look", backdropOn,
+                () -> settings.getBackdropLook().label,
+                delta -> {
+                    BackdropLook next = delta >= 0
+                            ? settings.getBackdropLook().next()
+                            : settings.getBackdropLook().prev();
+                    settings.setBackdropLook(next);
+                    // Refresh Bloom, Color, and Edge fade labels in-place without dropping focus
+                    refreshAllAdjustRows();
+                }));
+        rows.add(addAdjustRow(rowsContainer, 4, "Backdrop blur", backdropOn,
                 () -> settings.getBackdropBlur().label,
                 delta -> {
                     SettingsPrefsStore.BlurLevel next = delta >= 0
@@ -148,9 +174,18 @@ public final class BackdropCustomizeOverlay {
                             : settings.getBackdropBlur().prev();
                     settings.setBackdropBlur(next);
                 }));
-        rows.add(addAdjustRow(panel, 4, "Backdrop brightness", backdropOn,
+        rows.add(addAdjustRow(rowsContainer, 5, "Backdrop brightness", backdropOn,
                 () -> settings.getBackdropBrightness() + "%",
                 delta -> settings.setBackdropBrightness(settings.getBackdropBrightness() + delta * 5)));
+        rows.add(addAdjustRow(rowsContainer, 6, "Bloom", backdropOn,
+                () -> settings.getBackdropBloom() + "%",
+                delta -> settings.setBackdropBloom(settings.getBackdropBloom() + delta * 10)));
+        rows.add(addAdjustRow(rowsContainer, 7, "Color", backdropOn,
+                () -> settings.getBackdropColor() + "%",
+                delta -> settings.setBackdropColor(settings.getBackdropColor() + delta * 10)));
+        rows.add(addAdjustRow(rowsContainer, 8, "Edge fade", backdropOn,
+                () -> settings.getBackdropEdgeFade() + "%",
+                delta -> settings.setBackdropEdgeFade(settings.getBackdropEdgeFade() + delta * 5)));
 
         TextView footer = new TextView(activity);
         footer.setText("Press OK to adjust \u00B7 \u2190 / \u2192 to change \u00B7 OK or Back when done");
@@ -158,7 +193,7 @@ public final class BackdropCustomizeOverlay {
         footer.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        flp.topMargin = Math.round(10f * dp);
+        flp.topMargin = Math.round(8f * dp);
         panel.addView(footer, flp);
 
         List<View> focusableRows = new ArrayList<>();
@@ -185,6 +220,12 @@ public final class BackdropCustomizeOverlay {
         if (target != null) target.post(target::requestFocus);
     }
 
+    private void refreshAllAdjustRows() {
+        for (OverlayAdjustRow adj : adjustRows) {
+            adj.refreshText();
+        }
+    }
+
     private interface ValueSupplier {
         String get();
     }
@@ -201,7 +242,7 @@ public final class BackdropCustomizeOverlay {
         row.setBackgroundResource(R.drawable.crispy_menu_item_bg);
         row.setFocusable(enabled);
         row.setClickable(enabled);
-        row.setPadding(Math.round(14f * dp), Math.round(9f * dp), Math.round(14f * dp), Math.round(9f * dp));
+        row.setPadding(Math.round(14f * dp), Math.round(4f * dp), Math.round(14f * dp), Math.round(4f * dp));
 
         TextView lTv = new TextView(activity);
         lTv.setText(label);
@@ -234,7 +275,7 @@ public final class BackdropCustomizeOverlay {
 
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = Math.round(2f * dp);
+        lp.topMargin = Math.round(1f * dp);
         parent.addView(row, lp);
         return row;
     }
@@ -242,9 +283,10 @@ public final class BackdropCustomizeOverlay {
     private View addAdjustRow(LinearLayout parent, int index, String label, boolean enabled,
                               ValueSupplier supplier, Stepper stepper) {
         OverlayAdjustRow adj = new OverlayAdjustRow(index, label, enabled, supplier, stepper);
+        adjustRows.add(adj);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = Math.round(2f * dp);
+        lp.topMargin = Math.round(1f * dp);
         parent.addView(adj.row, lp);
         return adj.row;
     }
@@ -267,7 +309,7 @@ public final class BackdropCustomizeOverlay {
             row.setBackgroundResource(R.drawable.crispy_menu_item_bg);
             row.setFocusable(enabled);
             row.setClickable(enabled);
-            row.setPadding(Math.round(14f * dp), Math.round(9f * dp), Math.round(14f * dp), Math.round(9f * dp));
+            row.setPadding(Math.round(14f * dp), Math.round(4f * dp), Math.round(14f * dp), Math.round(4f * dp));
 
             TextView lTv = new TextView(activity);
             lTv.setText(label);
