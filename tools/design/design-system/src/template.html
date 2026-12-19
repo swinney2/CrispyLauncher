@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CrispyLauncher: one light</title>
+<style>
+@font-face{font-family:Inter;font-weight:400;src:url(/*REGULAR*/)}
+@font-face{font-family:Inter;font-weight:700;src:url(/*BOLD*/)}
+:root{color-scheme:dark;--bg:#0a0b0e;--ink:#f3f4f6;--soft:#a9aeb8;--line:#262a32}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid #fff;outline-offset:3px;border-radius:8px}
+#stage{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;padding:12px;align-items:start}
+#tv{position:relative;width:min(100%,calc(80svh*1.7778));margin:auto;aspect-ratio:16/9;container-type:inline-size;overflow:hidden;background:#07080b;border-radius:10px;user-select:none;outline:0}
+#tv{font-synthesis:none}
+#tv canvas,#now,#dim{position:absolute;inset:0;width:100%;height:100%}
+#now{object-fit:cover;opacity:0;transition:opacity .25s;pointer-events:none;z-index:9}
+#now.on{opacity:1}
+#dim{background:#000;opacity:0;transition:opacity .35s;pointer-events:none;z-index:2}
+#panel{position:absolute;z-index:2;left:31cqw;width:38cqw;background:#131417;border-radius:1.9cqw;overflow:hidden;opacity:0;transition:opacity .2s;pointer-events:none}#panel.on{opacity:1}
+#panel i{position:absolute;left:0;right:0;top:0;transition:transform var(--slide) cubic-bezier(.2,.8,.2,1)}
+.t.over{z-index:3}
+.t{position:absolute;z-index:1;left:0;top:0;white-space:nowrap;line-height:1.25;color:#fff;opacity:0;pointer-events:none;
+ transition:opacity var(--fade),transform var(--slide) cubic-bezier(.2,.8,.2,1);will-change:transform,opacity}
+.t>i{font-style:normal;display:flex;align-items:center;gap:.65em;transform:translate(0,-50%);width:max-content}
+.t.c>i{transform:translate(-50%,-50%)}
+.t svg{width:1.3em;height:1.3em;flex:none;overflow:visible}
+.t.wrap{white-space:normal;line-height:1.5}.t.wrap>i{display:block;transform:none;width:auto}
+.keys{position:absolute;z-index:1;left:28.1cqw;top:31.2cqw;width:43.8cqw;height:25.1cqw;background:#1a1d24;border-radius:1cqw 1cqw 0 0;padding:1.4cqw;display:grid;grid-template-columns:repeat(10,1fr);gap:.6cqw;opacity:0;transition:opacity .3s,transform .4s;transform:translateY(6cqw);pointer-events:none}
+.keys.on{opacity:1;transform:none}
+.keys b{display:grid;place-items:center;background:#262c34;border-radius:.4cqw;font-weight:400;font-size:1.9cqw;color:#d7dbe2}
+.keys b.f{background:#fff;color:#111}
+#err{position:absolute;z-index:4;left:50%;top:50%;width:36cqw;transform:translate(-50%,-46%);background:#131417;border-radius:1.9cqw;padding:2.6cqw;text-align:center;opacity:0;transition:.25s;pointer-events:none;box-shadow:0 2cqw 5cqw #000a;font-size:1.6cqw;line-height:1.4}
+#err.on{opacity:1;transform:translate(-50%,-50%)}
+#err strong{display:block;font-size:2.1cqw;margin-bottom:.7cqw}#err p{margin:0 0 2.2cqw;color:#ffffffb3}
+#err span{display:inline-block;background:#1b1d21;outline:.2cqw solid #fff;border-radius:1cqw;padding:.8cqw 3cqw}
+.bar{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px;max-width:1240px;margin:10px auto 0}
+.bar button{padding:5px 11px;color:var(--soft);font-size:14px;border-radius:8px;transition:color .15s}
+.bar button:hover{color:#fff}.bar button[aria-pressed=true]{color:#fff;font-weight:700}
+.bar button:disabled{opacity:.35;cursor:default}
+.bar .sep{width:1px;height:18px;background:var(--line);margin:0 8px}
+.bar button[data-k]{border:1px solid var(--line);min-width:38px}
+#tune{border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;max-height:calc(100svh - 24px);font-size:14px}
+#tune>div{padding:10px 14px}.top2,.foot{display:flex;gap:6px;align-items:center}
+#tune button,dialog button{padding:5px 10px;border-radius:8px;color:var(--soft)}#tune button:hover,dialog button:hover{color:#fff}#tune button[aria-pressed=true]{color:#fff;font-weight:700}
+#tune .main,dialog .main{background:#fff;color:#111!important;font-weight:700}
+#tune select,#name{font:inherit;color:#fff;background:#15171c;border:1px solid var(--line);border-radius:8px;padding:5px 8px;flex:1}
+#groups{display:flex;flex-wrap:wrap;gap:2px;border-block:1px solid var(--line)}#groups .changed:after{content:'';display:inline-block;width:5px;height:5px;border-radius:50%;background:#ffb35c;margin-left:5px;vertical-align:middle}
+#sliders{overflow-y:auto;flex:1;min-height:150px}.set{display:grid;grid-template-columns:1fr auto auto;align-items:center;column-gap:6px;margin-bottom:8px;color:#d3d6dd}
+.set input{grid-column:1/-1;width:100%;appearance:none;height:22px;margin:0;background:none;cursor:pointer}
+.set input::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(90deg,#fff var(--p),#363b45 var(--p))}.set input::-webkit-slider-thumb{appearance:none;width:16px;height:16px;margin-top:-6px;border-radius:50%;background:#fff}
+.set input::-moz-range-track{height:4px;border-radius:2px;background:linear-gradient(90deg,#fff var(--p),#363b45 var(--p))}.set input::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:#fff}
+.set select{grid-column:1/-1;width:100%;margin:4px 0 8px;font-size:17px!important}.pairs{display:flex;flex-wrap:wrap;gap:4px;margin:0 -10px 12px}.add{display:inline-block;color:var(--soft);cursor:pointer}.add:hover{color:#fff}.add input{position:absolute;opacity:0;width:1px;height:1px}.add:focus-within{outline:2px solid #fff;outline-offset:3px;border-radius:8px}
+.set output{font-variant-numeric:tabular-nums;color:#fff}.set[hidden]{display:none}.set .undo{visibility:hidden;padding:0 6px!important}.set.changed .undo{visibility:visible}
+.seg{grid-column:1/-1;display:flex;gap:4px;margin:4px 0 8px}.seg button{flex:1;border:1px solid var(--line)}.seg button[aria-pressed=true]{border-color:#fff}
+.foot{border-top:1px solid var(--line)}.foot .main{margin-left:auto}
+dialog{background:#15171c;color:#fff;border:1px solid var(--line);border-radius:14px;padding:20px;width:min(680px,calc(100vw - 32px))}dialog::backdrop{background:#000a}
+#code{max-height:55svh;overflow:auto;font:13px/1.5 ui-monospace,Consolas,monospace;background:#0d0f12;border-radius:8px;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 14px}
+.end{display:flex;justify-content:flex-end;gap:6px}#naming,#oops{width:340px}#oops p{margin:6px 0 16px;color:var(--soft)}#naming label{display:block;margin-bottom:6px}#name{width:100%;margin-bottom:14px}
+@media(max-width:1000px){#stage{grid-template-columns:minmax(0,1fr)}.left{display:contents}#tv{position:sticky;top:0;z-index:5}#tune{max-height:none}}
+main{max-width:860px;margin:auto;padding:34px 20px 90px}
+h1{font-size:34px;line-height:1.15;letter-spacing:-.02em;margin:0 0 14px}h2{font-size:22px;letter-spacing:-.01em;margin:48px 0 12px}
+p{margin:0 0 14px;color:#d3d6dd}ol{padding-left:22px}li{margin:0 0 12px;color:#d3d6dd}li b,p b{color:#fff}
+table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.5}
+td{text-align:left;vertical-align:top;padding:12px 16px 12px 0;border-top:1px solid var(--line);color:#d3d6dd}
+td:first-child{width:150px}td button{color:#fff;font-weight:700;padding:0;text-align:left}td button:hover{text-decoration:underline}
+@media(max-width:640px){#stage{padding:8px}h1{font-size:27px}td:first-child{width:104px}}
+@media(prefers-reduced-motion:reduce){.t,.keys,#err{transition-duration:.01s}}
+</style></head><body>
+<div id="stage"><div class="left"><div id="tv" tabindex="0" aria-label="CrispyLauncher mockup"><canvas></canvas><div id="text"></div><div class="keys" id="keys"></div>
+<div id="dim"></div><div id="panel"><i></i></div><div id="err"><strong>YouTube couldn't open</strong><p>It isn't installed anymore.</p><span>OK</span></div><img id="now" alt=""></div>
+<div class="bar" id="jump"></div>
+<div class="bar"><button data-k="ArrowLeft" aria-label="Left">←</button><button data-k="ArrowUp" aria-label="Up">↑</button><button data-k="ArrowDown" aria-label="Down">↓</button><button data-k="ArrowRight" aria-label="Right">→</button><button data-k="Enter">OK</button><button data-k="Menu">Hold OK</button><button data-k="Escape">Back</button>
+<span class="sep"></span><button id="cmp" aria-pressed="false">Before</button></div></div>
+<aside id="tune" aria-label="Tuner"><div class="top2"><select id="looks" aria-label="Looks"></select><button id="drop" hidden>Delete</button><button id="save">Save look</button></div><div id="groups"></div><div id="sliders"></div>
+<div class="foot"><button id="mine">Mine</button><button id="orig">Start</button><button id="reset">Reset all</button><button id="export" class="main">Export</button></div></aside></div>
+<dialog id="out"><pre id="code"></pre><div class="end"><button id="close">Close</button><button id="file">Save file</button><button id="copy" class="main">Copy</button></div></dialog>
+<dialog id="oops"><b></b><p></p><form method="dialog" class="end"><button class="main">OK</button></form></dialog>
+<dialog id="naming"><form method="dialog"><label for="name">Name</label><input id="name" maxlength="40" autocomplete="off"><div class="end"><button class="main">Save</button></div></form></dialog>
+<main>/*COPY*/</main>
+<script>
+const DATA = /*DATA*/;
+/*APP*/
+</script></body></html>

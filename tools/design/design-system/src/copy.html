@@ -1,0 +1,45 @@
+<h1>One light</h1>
+<p>The console picker works because the things on screen are the light. There are no boxes, no borders and no background picture competing with the title. Your eye goes to the brightest spot, and that is always where you are.</p>
+<p>So the whole launcher gets one ribbon of light, and it follows you. It sits behind a row when you browse a row, rises to the tabs when you move up, and slides down a menu line by line.</p>
+
+<h2>The rules</h2>
+<ol>
+<li><b>One light on screen, always where you are.</b> Art and icons keep a soft glow of their own, but the brightest spot is always your selection.</li>
+<li><b>Color only comes from content.</b> Consoles bring their color, apps bring the color of their own icon, games and shows bring colors from their art. Everything the launcher adds is white on near-black. Wi-Fi has no color of its own, so it uses the gray of your "Scan for games" tile.</li>
+<li><b>No boxes.</b> Icons stand in the light, and art melts into it.</li>
+<li><b>A name is said once, big.</b> Cards and icons carry no labels. The exception is a game without art: it shows its console's icon, with a small name under it.</li>
+<li><b>Moving is sliding, not cutting.</b> Open a menu and the thing you picked stays on screen while everything else steps back.</li>
+<li><b>Settings turn the light off.</b> Plain neutral panels, as they are now. Errors also get a solid window, so they can't be mistaken for anything else.</li>
+</ol>
+
+<h2>Screen by screen</h2>
+<table>
+<tr><td><button data-j="games">Games</button></td><td>Stays as it is. This is the reference.</td></tr>
+<tr><td><button data-j="apps">Apps</button></td><td>The same picker, with app marks in their own colors instead of gray cards. "Hold OK for options" goes away, and the line shows something real or nothing.</td></tr>
+<tr><td><button data-j="watching">Watching</button>, <button data-j="playing">Playing</button></td><td>The card ribbon from Stage 4. Progress moves from the cards to one thin line under the title.</td></tr>
+<tr><td><button data-j="favorites">Favorites</button></td><td>App icons, consoles and game art side by side in one ribbon.</td></tr>
+<tr><td><button data-j="library">Library</button></td><td>The card ribbon again. The big blurred picture behind the title drops to a faint glow, so the title is easy to read. The current letter is the bright one.</td></tr>
+<tr><td><button data-j="details">Game details</button></td><td>The art spills its own color across the screen, and the light sits behind the action you're on.</td></tr>
+<tr><td><button data-j="gamemenu">Game menu</button>, <button data-j="appmenu">app menu</button></td><td>The panel goes. The game or app stays on the left, its actions are on the right, and the light runs from one to the other. Everything behind is cleared away, so no text can show through.</td></tr>
+<tr><td><button data-j="artwork">Artwork</button></td><td>Looks and steers like a Home row, so each choice is shown the way it will really appear.</td></tr>
+<tr><td><button data-j="search">Search</button></td><td>Results move above the keyboard, which covers them today. Leave the keyboard and they settle into the usual row.</td></tr>
+<tr><td><button data-j="wifi">Wi-Fi</button></td><td>Same shape as a menu. Network settings opens the TV's own plain screen.</td></tr>
+<tr><td><button data-j="scan">Scan</button></td><td>The ribbon is the progress bar. It lights up as files are read, and a console appears when its first game is found.</td></tr>
+<tr><td><button data-j="empty">Empty library</button></td><td>The console, dimmed, and one lit action.</td></tr>
+<tr><td><button data-j="error">Errors</button></td><td>A solid window replaces the small messages at the bottom of the screen.</td></tr>
+</table>
+
+<h2>What this changes from what you asked for earlier</h2>
+<p><b>The white outline.</b> Stage 2 put a box and a white outline around the focused button. Here the light does that job, along with bold white text. You approved this on 19 December.</p>
+<p><b>Solid menus.</b> You wanted them solid so nothing shows through. This gets the same result by clearing the screen instead of covering it. Under Menus, the tuner switches between the two.</p>
+<p><b>The backdrop sliders.</b> With the blurred picture this faint, the blur and look settings would have little left to do on these screens. They could become one brightness slider for the light.</p>
+
+<h2>Build order</h2>
+<ol>
+<li><b>Stage 4 as planned</b>, for Watching, Playing and the library, with one addition: its row also accepts icons, so Favorites works without a second version.</li>
+<li><b>Apps and Favorites.</b> The console ribbon holds 16 tiles at most, so a long app list needs that limit lifted.</li>
+<li><b>The light follows focus</b> on tabs, header buttons and both menus.</li>
+<li><b>Details and artwork.</b></li>
+<li><b>Search, Wi-Fi, scan, empty library and errors.</b> The scanner doesn't report which console a game belongs to while it runs, so that gets added.</li>
+</ol>
+<p>Each step is its own commit, checked on your TV before the next. "Before" shows your current screens, but its shots of Playing, Favorites, Artwork, Search and Wi-Fi are from before Stage 2. This page runs on a computer, so the speed on the TV is still to be measured at step 1.</p>

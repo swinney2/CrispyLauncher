@@ -1,0 +1,6 @@
+# Game art, movie stills and TV screenshots are not ours to publish. Keep them local.
+*.jpg
+*.png
+# Built pages: they carry those pictures and the fonts inside them.
+/ribbon-tuner/ribbon-tuner.html
+/design-system/one-light.html

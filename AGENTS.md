@@ -72,7 +72,7 @@ When debloating a TV or installing/switching Home, follow [PROMPT.md](PROMPT.md)
 | --- | --- |
 | `docs/crispy/` | CrispyLauncher design spec, master plan, gallery (`index.html`), manifest, and 17 reference images. |
 | `launcher/` | Android TV launcher project (Gradle, Java, `minSdk` 26, `compileSdk` / `targetSdk` 34) and `build-and-install.{sh,ps1}`. |
-| `tools/` | ADB client (`tv.py`), debloat/restore scripts (`disable.*`, `restore.*`), `adb-closed.py`, `bench.py`, etc. |
+| `tools/` | ADB client (`tv.py`), debloat/restore scripts (`disable.*`, `restore.*`), `adb-closed.py`, `bench.py`, etc. `tools/design/` holds the browser pages for tuning the launcher's look. |
 | `examples/` | Tested TV debloat lists (including onn 4K Plus 2025 as a starting reference). |
 | `PROMPT.md` | Brand-neutral TV debloat procedure and safety rules. |
 | `docs/watch-next.md` | Reference notes on Android TV Watch Next and preview channels (useful for Phase 7). |

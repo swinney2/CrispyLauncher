@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ribbon tuner</title><link rel="icon" href="data:,">
+<style>
+@font-face{font-family:Inter;font-weight:400;src:url(/*REGULAR*/)}
+@font-face{font-family:Inter;font-weight:700;src:url(/*BOLD*/)}
+/* Plain greys only, so nothing on the page skews how the light's colors look. */
+:root{color-scheme:dark;--ink:#f2f2f2;--soft:#a6a6a6;--line:#363636;--fill:#202020;--bg:#121212}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;height:100dvh;display:grid;grid-template-columns:1fr 348px;background:var(--bg);color:var(--ink);font:14px/1.4 Inter,system-ui,sans-serif}
+button,input{font:inherit;color:inherit}
+button{background:var(--fill);border:1px solid var(--line);border-radius:8px;min-height:38px;padding:0 14px;cursor:pointer}
+button:hover{background:#2d2d2d}
+button[aria-pressed=true],button.main{background:var(--ink);color:#111;border-color:var(--ink)}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
+[hidden]{display:none!important}
+
+main{display:flex;flex-direction:column;gap:14px;padding:16px;justify-content:center;overflow:hidden}
+#stage{position:relative;align-self:center;width:min(100%,calc((100dvh - 100px)*1.7778));aspect-ratio:16/9;container-type:size;overflow:hidden;background:#000;border-radius:6px;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+#stage:active{cursor:grabbing}
+#stage:fullscreen{width:100vw;height:100vh;aspect-ratio:auto;border-radius:0}
+#gl{position:absolute;inset:0;width:100%;height:100%}
+.tv{position:absolute;inset:0;pointer-events:none;color:#fff}
+.tv>*{position:absolute;white-space:nowrap;line-height:1;transform:translateY(-50%)}
+#clock{left:5cqw;top:9cqh;font-size:1.5625cqw}
+.tv svg{width:2.1cqw;height:2.1cqw;margin-left:-1.05cqw;top:8.9cqh;fill:none;stroke:#fff;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#title,#sub,#rows{left:0;right:0;text-align:center}
+#title{top:31.4cqh;font-size:4.17cqw;font-weight:700;letter-spacing:-.01em}
+#sub{top:40.1cqh;font-size:1.67cqw;color:#ffffffb8}
+#rows{top:60.9cqh;font-size:1.67cqw;color:#ffffffb8;display:flex;justify-content:center;gap:2.1cqw}
+#rows b{color:#fff}
+#split{position:absolute;top:0;bottom:0;width:32px;margin-left:-16px;cursor:ew-resize;touch-action:none}
+#split::before{content:"";position:absolute;left:15px;top:0;bottom:0;width:2px;background:#ffffffc0}
+#split span{position:absolute;bottom:12px;padding:4px 10px;background:#000000b0;border-radius:6px;font-size:13px}
+#split span:first-child{right:26px}#split span:last-child{left:26px}
+.bar{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.bar button svg{display:block;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+aside{display:flex;flex-direction:column;border-left:1px solid var(--line);background:#181818;overflow:hidden}
+.tabs{display:grid;grid-template-columns:1fr 1fr;padding:16px 16px 12px}
+.tabs button:first-child{border-radius:8px 0 0 8px}.tabs button:last-child{border-radius:0 8px 8px 0}
+#controls{flex:1;overflow-y:auto;padding:0 16px 16px;scrollbar-width:thin;scrollbar-color:#444 transparent}
+summary{font-size:15px;font-weight:700;padding:10px 0;cursor:pointer}summary::marker{color:var(--soft)}details{border-bottom:1px solid #2a2a2a}details[open]{padding-bottom:12px}
+.row{display:grid;grid-template-columns:1fr 28px 64px;align-items:center;column-gap:4px;padding:3px 0}
+.row label{color:#d6d6d6}
+.row input[type=number]{width:100%;height:28px;text-align:right;background:transparent;border:1px solid transparent;border-radius:6px;padding:0 6px;font-variant-numeric:tabular-nums;appearance:textfield;-moz-appearance:textfield}
+.row input[type=number]:hover,.row input[type=number]:focus{border-color:var(--line);background:var(--bg)}
+.row input::-webkit-inner-spin-button{display:none}
+.back{min-height:26px;width:26px;padding:0;border:0;background:none;color:var(--soft);font-size:16px;line-height:1}
+.track{grid-column:1/-1;position:relative;height:24px}
+/* the notch marks the original value */
+.track i{position:absolute;top:3px;height:18px;width:2px;background:#8c8c8c;transform:translateX(-1px);pointer-events:none}
+input[type=range]{position:absolute;inset:0;width:100%;height:24px;margin:0;appearance:none;-webkit-appearance:none;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(90deg,#d8d8d8 var(--p),#3c3c3c var(--p))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:-6px;border-radius:50%;background:#fff;border:0;box-shadow:0 0 0 3px #181818}
+input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:linear-gradient(90deg,#d8d8d8 var(--p),#3c3c3c var(--p))}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#fff;border:0;box-shadow:0 0 0 3px #181818}
+.swatches{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px}
+.swatches label{display:flex;align-items:center;gap:8px;min-height:34px;cursor:pointer;color:#d6d6d6;font-size:13px;line-height:1.2}
+input[type=color]{flex:none;width:26px;height:26px;padding:0;border:0;background:none;cursor:pointer}
+input[type=color]::-webkit-color-swatch-wrapper{padding:0}input[type=color]::-webkit-color-swatch{border:1px solid #ffffff40;border-radius:6px}
+.art{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.art button{padding:0;min-height:0;border-radius:6px;overflow:hidden;border:0;background:none}
+.art img{display:block;width:100%;aspect-ratio:1.61;object-fit:cover}
+.art span{display:flex;height:8px}.art em{flex:1}
+.looks{display:flex;flex-wrap:wrap;gap:6px}
+.looks div{display:flex}.looks button{min-height:34px;padding:0 12px}
+.looks div button:first-child{border-radius:8px 0 0 8px}.looks div button:last-child{border-radius:0 8px 8px 0;border-left:0;padding:0 10px;color:var(--soft)}
+footer{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px 16px;border-top:1px solid var(--line)}
+
+dialog{width:min(720px,92vw);max-height:86vh;padding:20px;background:#1a1a1a;color:var(--ink);border:1px solid var(--line);border-radius:12px}
+dialog::backdrop{background:#000000a0}
+dialog h3{margin:0 0 12px;font-size:18px}
+dialog pre{margin:0 0 14px;max-height:56vh;overflow:auto;padding:14px;background:#0e0e0e;border-radius:8px;font:13px/1.55 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+dialog input{width:100%;height:40px;padding:0 12px;margin-bottom:14px;background:#0e0e0e;border:1px solid var(--line);border-radius:8px}
+.end{display:flex;gap:8px;justify-content:flex-end}
+#oops{position:fixed;inset:24px auto auto 50%;transform:translateX(-50%);margin:0;max-width:min(520px,90vw);padding:14px 18px;background:#3a1512;color:#fff;border:1px solid #a8453b;border-radius:10px;box-shadow:0 12px 40px #000a}
+@media(max-width:860px){body{height:auto;display:block}main{position:sticky;top:0;z-index:2;background:var(--bg);padding:10px;gap:10px}#stage{width:100%}aside{border:0;overflow:visible}#controls{overflow:visible}footer{position:sticky;bottom:0;background:#181818}}
+</style></head><body>
+<main>
+ <div id="stage"><canvas id="gl"></canvas>
+  <div class="tv" aria-hidden="true">
+   <span id="clock"></span>
+   <svg viewBox="0 0 24 24" style="left:82.5cqw"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5.5 5.5"/></svg>
+   <svg viewBox="0 0 24 24" style="left:87.7cqw"><path d="M2.5 9a14 14 0 0 1 19 0M6 13a9 9 0 0 1 12 0M9.5 16.8a4 4 0 0 1 5 0"/></svg>
+   <svg viewBox="0 0 24 24" style="left:92.9cqw"><circle cx="12" cy="12" r="3.5"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></svg>
+   <span id="title"></span><span id="sub"></span><span id="rows"></span>
+  </div>
+  <div id="split" hidden><span>Original</span><span>Yours</span></div>
+ </div>
+ <div class="bar">
+  <button id="prev" aria-label="Left"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+  <button id="next" aria-label="Right"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+  <button id="compare" aria-pressed="false">Compare</button>
+  <button id="full">Full screen</button>
+ </div>
+</main>
+<aside>
+ <div class="tabs"><button data-tab="consoles">Consoles</button><button data-tab="games">Game cards</button></div>
+ <div id="controls"></div>
+ <footer><button id="reset">Reset all</button><button id="export" class="main">Export</button></footer>
+</aside>
+<dialog id="out"><h3>Export</h3><pre id="code"></pre><div class="end"><button id="close">Close</button><button id="file"></button><button id="copy" class="main">Copy</button></div></dialog>
+<dialog id="naming"><form method="dialog"><h3>Save look</h3><input id="lookName" aria-label="Name" maxlength="30" required><div class="end"><button type="button" id="cancel">Cancel</button><button class="main">Save</button></div></form></dialog>
+<div id="oops" popover="manual" role="alert"></div>
+<input id="pick" type="file" accept="image/*" multiple hidden>
+<script>
+'use strict';
+const DATA = /*DATA*/;
+const $ = id => document.getElementById(id);
+const mod = (a, n) => ((a % n) + n) % n, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const mix = (a, b, t) => a + (b - a) * t, r1 = v => Math.round(v * 10) / 10;
+let oopsTimer;
+function oops(text) {
+  const e = $('oops'); e.textContent = text;
+  if (e.matches(':popover-open')) e.hidePopover();
+  e.showPopover(); clearTimeout(oopsTimer); oopsTimer = setTimeout(() => e.hidePopover(), 6000);
+}
+
+// ---- settings. Sliders run on a 0 to 100 scale; to() gives the number the launcher uses, from() reads it back
+const pct = { to: v => v / 100, from: v => v * 100 };
+const follow = { to: v => v / 100 * .35, from: v => v / .35 * 100 };
+const raw = { to: v => v, from: v => v };
+// key, label, min, max, shader constant, scale, unit
+const LIGHT = [
+  ['height', 'Height', 4, 90, 'H', pct], ['soft', 'Edge softness', 0, 100, 'SO', pct],
+  ['bright', 'Brightness', 5, 150, 'BR', pct], ['color', 'Color strength', 0, 150, 'CO', pct]];
+const MOTION = [
+  ['wave', 'Wave shape', 0, 100, 'WA', pct], ['drift', 'Slow drift', 0, 100, 'DR', pct],
+  ['trail', 'Light trails behind', 1, 100, null, follow], ['slide', 'Slide time', 120, 1200, null, raw, 'ms']];
+const TABS = {
+  consoles: { file: 'ribbon.frag', source: DATA.ribbon, groups: {
+    'Ribbon': [...LIGHT,
+      // ribbon.frag mixes the three nearest colors. Wider than this, the ones it leaves out show as a seam
+      ['blend', 'Color blending', 0, 50, 'SG', { to: v => .13 + .72 * v / 100, from: v => (v - .13) / .72 * 100 }],
+      ['beam', 'Projector beam', 0, 100, 'BM', pct], ['row', 'Row position', 50, 90, null, pct]],
+    'Icon sizes': [['size', 'All icons', 70, 150, 'ICON', { to: v => 8.4 * v / 100, from: v => v / 8.4 * 100 }],
+      ['tier1', 'Focused icon', 30, 120, null, pct], ['tier2', 'Next to it', 30, 120, null, pct], ['tier3', 'Outer icons', 30, 120, null, pct]],
+    'Icon light': [
+      ['aura', 'Glow from the lines', 0, 100, 'AU', pct], ['spot', 'Light behind the focused one', 0, 100, 'SP', pct],
+      ['side', 'Side light', 0, 100, 'SI', pct], ['icons', 'Side icons', 20, 100, 'IC', pct]],
+    'Motion': MOTION } },
+  games: { file: 'cards.frag', source: DATA.cards, groups: {
+    'Ribbon': [...LIGHT,
+      ['blend', 'Color blending', 0, 100, 'SG', { to: v => .06 + .44 * v / 100, from: v => (v - .06) / .44 * 100 }],
+      ['variety', 'Color variety per card', 0, 100, null, pct], ['level', 'Even out dark and bright art', 0, 100, 'LV', pct],
+      ['beam', 'Projector beam', 0, 100, 'BM', pct], ['row', 'Row position', 50, 90, null, pct],
+      ['offset', 'Ribbon below the cards', -20, 20, 'OF', pct]],
+    'Card sizes': [['size', 'All cards', 50, 150, 'SZ', pct],
+      ['tier1', 'Focused card', 30, 150, null, pct], ['tier2', 'Next to it', 30, 150, null, pct], ['tier3', 'Outer cards', 30, 150, null, pct],
+      ['gap', 'Space between cards', -20, 80, null, raw, 'dp'], ['tall', 'Card height', 40, 140, null, pct], ['corner', 'Corner roundness', 0, 50, null, raw, 'dp']],
+    'Card edges': [['melt', 'Focused card melt', 0, 100, 'ME', pct], ['meltSide', 'Side card melt', 0, 100, 'MS', pct],
+      ['ripple', 'Ripple depth', 0, 100, 'RI', pct], ['rippleWaves', 'Ripple waves', 5, 100, 'RF', pct], ['rippleSpeed', 'Ripple speed', 0, 200, 'RS', pct],
+      ['vignette', 'Dark edges', 0, 100, 'VI', pct], ['outline', 'Focus outline', 0, 100, 'OL', pct]],
+    'Light around the cards': [['spot', 'Light behind the focused one', 0, 100, 'SP', pct], ['side', 'Side light', 0, 100, 'SI', pct],
+      ['bleed', 'Color bleed', 0, 150, 'BD', pct], ['reach', 'Bleed reach', 0, 150, 'RE', pct],
+      ['over', 'Ribbon light on the art', 0, 100, 'LO', pct], ['shadow', 'Shadow', 0, 100, 'SH', pct]],
+    'Art': [['artFocus', 'Focused brightness', 30, 150, 'AB', pct], ['artSide', 'Side brightness', 10, 150, 'SB', pct],
+      ['artColor', 'Side color', 0, 150, 'SS', pct], ['cards', 'Side opacity', 20, 100, 'IC', pct],
+      ['back', 'Art in the background', 0, 200, 'BK', pct]],
+    'Motion': [...MOTION, ['ease', 'Slide ease-out', 1, 8, null, raw], ['speed', 'Speed of all drifting', 0, 300, null, pct],
+      ['lift', 'Focused card lift', 0, 100, 'LF', pct]] } } };
+
+const CONSTS = /const float ([^;]+);/g;
+const readConsts = src => Object.fromEntries([...src.matchAll(CONSTS)].flatMap(m => m[1].split(',').map(p => { const [k, v] = p.split('='); return [k.trim(), parseFloat(v)]; })));
+const keep = (k, v) => { try { localStorage['ribbonTuner.' + k] = v; } catch {} };
+const recall = (k, other) => { try { return JSON.parse(localStorage['ribbonTuner.' + k]); } catch { return other; } };
+/** Settings saved before a slider existed get its original value, or that of the slider it was split from. */
+function complete(t, kept) {
+  const split = { ...'melt' in kept && { meltSide: kept.melt }, ...'bleed' in kept && { reach: kept.bleed } };
+  return { ...t.base, ...Object.fromEntries(Object.entries({ ...split, ...kept }).filter(([k]) => k in t.base)) };
+}
+for (const [name, t] of Object.entries(TABS)) {
+  t.sets = Object.values(t.groups).flat();
+  const c = readConsts(t.source);
+  const own = name === 'consoles' ? { row: DATA.app.rowY, trail: DATA.app.follow, slide: DATA.app.slide, tier1: DATA.scales[0], tier2: DATA.scales[1], tier3: DATA.scales[2] } : { row: .76, trail: .035, slide: 500, tier1: DATA.scales[0], tier2: DATA.scales[1], tier3: DATA.scales[2],
+    gap: DATA.gap, tall: DATA.card[1] / DATA.card[0], corner: DATA.corner, variety: .7, ease: 3, speed: 1 };
+  t.base = Object.fromEntries(t.sets.map(([k, , , , id, s]) => [k, r1(s.from(id ? c[id] : own[k]))]));
+  if (name === 'consoles') for (const x of DATA.consoles) t.base['c_' + x.id] = x.color;
+  t.now = complete(t, recall(name, {}));
+  t.pos = { index: name === 'consoles' ? Math.max(0, DATA.consoles.findIndex(x => x.id === 'SNES')) : 1, start: 0, t0: 0, ms: 0 };
+}
+let tab = recall('tab', 'consoles') === 'games' ? 'games' : 'consoles';
+const T = () => TABS[tab];
+/** Every shader constant for a set of slider values. */
+const constants = (t, S) => Object.fromEntries(t.sets.filter(x => x[4]).map(([k, , , , id, s]) => [id, s.to(S[k])]));
+
+/** Size of slots 0..4. The two past the screen edge keep their proportion to the outer ones. */
+function slotSizes(S) {
+  const k = DATA.scales; if (!('tier1' in S)) return k;
+  const outer = S.tier3 / 100; return [S.tier1 / 100, S.tier2 / 100, outer, outer * k[3] / k[2], outer * k[4] / k[2]];
+}
+
+/** Half width, half height and corner radius of the focused card, in % of the screen width. */
+const cardShape = S => [DATA.card[0], DATA.card[0] * S.tall / 100, Math.min(S.corner / 9.6, DATA.card[0] * Math.min(1, S.tall / 100))];
+/** Center of slots 0..4 in % of the screen width. Icons keep the launcher's places; cards keep an even gap at any size. */
+function slotOffsets(S) {
+  if (!('gap' in S)) return DATA.offsets;
+  const k = slotSizes(S), x = [0];
+  for (let i = 1; i < 5; i++) x[i] = x[i - 1] + Math.max(1, DATA.card[0] * S.size / 100 * (k[i - 1] + k[i]) + S.gap / 9.6);
+  return x;
+}
+
+// ---- drawing
+const gl = $('gl').getContext('webgl2', { alpha: false, antialias: false, preserveDrawingBuffer: true });
+const linear = hex => [1, 3, 5].map(i => (parseInt(hex.substr(i, 2), 16) / 255) ** 2.2);
+let games = [], ownArt = false;
+function program(source) {
+  const make = (type, text) => { const s = gl.createShader(type); gl.shaderSource(s, text); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s)); return s; };
+  const p = gl.createProgram();
+  gl.attachShader(p, make(gl.VERTEX_SHADER, '#version 300 es\nvoid main(){gl_Position=vec4(vec2[3](vec2(-1,-1),vec2(3,-1),vec2(-1,3))[gl_VertexID],0,1);}'));
+  // the launcher's shader, with its baked-in numbers turned into inputs
+  gl.attachShader(p, make(gl.FRAGMENT_SHADER, source.replace(CONSTS, (_, list) => `uniform float ${list.replace(/=[^,]*/g, '')};`)));
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(p));
+  const at = {}; return { p, at: n => n in at ? at[n] : at[n] = gl.getUniformLocation(p, n) };
+}
+const textures = {};
+function texture(unit, target, min) {
+  gl.activeTexture(gl.TEXTURE0 + unit); gl.deleteTexture(textures[unit] ?? null);
+  gl.bindTexture(target, textures[unit] = gl.createTexture());
+  gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, min); gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, min === gl.NEAREST ? min : gl.LINEAR);
+  gl.texParameteri(target, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(target, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+}
+const loadImage = src => new Promise((ok, no) => { const im = new Image; im.onload = () => ok(im); im.onerror = () => no(Error('A picture could not be read.')); im.src = src; });
+const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+
+async function loadIcons() {
+  const c = canvas(1536, 1536).getContext('2d', { willReadFrequently: true });
+  const list = await Promise.all(DATA.consoles.map(x => loadImage('data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 24 24">${x.icon}</svg>`))));
+  list.forEach((im, i) => c.drawImage(im, i % 4 * 384 + 32, (i >> 2) * 384 + 32, 320, 320));
+  const px = c.getImageData(0, 0, 1536, 1536).data, red = new Uint8Array(1536 * 1536);
+  for (let i = 0; i < red.length; i++) red[i] = px[i * 4 + 3];
+  texture(0, gl.TEXTURE_2D, gl.LINEAR_MIPMAP_LINEAR); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 1536, 1536, 0, gl.RED, gl.UNSIGNED_BYTE, red); gl.generateMipmap(gl.TEXTURE_2D);
+}
+
+const AW = 640, AH = 397, SW = 96, SH = 60, BINS = 24;
+/** Three colors, left to right: the strongest hue of each third, helped by the strongest hues of the whole picture. */
+function threeColors(px, variety) {
+  const all = new Float64Array(BINS), parts = [0, 1, 2].map(() => new Float64Array(BINS)), seen = [];
+  for (let y = 0; y < SH; y++) for (let x = 0; x < SW; x++) {
+    const i = (y * SW + x) * 4, r = px[i] / 255, g = px[i + 1] / 255, b = px[i + 2] / 255, v = Math.max(r, g, b), d = v - Math.min(r, g, b);
+    if (d < .02) continue;
+    const h = mod(v === r ? (g - b) / d : v === g ? 2 + (b - r) / d : 4 + (r - g) / d, 6) / 6 * BINS, w = (d / v) ** 2 * v, part = Math.min(2, Math.floor(x / SW * 3)), bin = Math.min(BINS - 1, Math.floor(h));
+    all[bin] += w; parts[part][bin] += w; seen.push([h, w, part, r ** 2.2, g ** 2.2, b ** 2.2]);
+  }
+  const sum = a => a.reduce((x, y) => x + y, 0) || 1e-9, total = sum(all), pixels = SW * SH;
+  const near = (a, i) => a[i] + .6 * (a[mod(i - 1, BINS)] + a[mod(i + 1, BINS)]);
+  let grey = 0; for (let i = 0; i < px.length; i += 4) grey += (px[i + 1] / 255) ** 2.2; grey /= pixels;
+  const vivid = clamp(total / pixels / .015, 0, 1); // black and white art gets white light
+  const scores = parts.map(hist => { const own = sum(hist), trust = clamp(own / (pixels / 3) / .04, 0, 1);
+    return Array.from(hist, (_, i) => near(hist, i) / own * trust + .35 * near(all, i) / total); });
+  // the surest third picks first, and a hue that is taken counts for less, so one color does not fill the whole card
+  const peaks = [], taken = new Float64Array(BINS).fill(1);
+  for (const part of [0, 1, 2].sort((a, b) => Math.max(...scores[b]) - Math.max(...scores[a]))) {
+    const left = scores[part].map((v, i) => v * taken[i]), best = peaks[part] = left.indexOf(Math.max(...left));
+    for (let d = -2; d <= 2; d++) taken[mod(best + d, BINS)] *= 1 - variety;
+  }
+  return peaks.map((best, part) => {
+    const c = [0, 0, 0]; let n = 0;
+    for (const [h, w, p, ...rgb] of seen) {
+      if (Math.abs(mod(h - best - .5 + BINS / 2, BINS) - BINS / 2) > 1.5) continue;
+      const k = w * (p === part ? 1 : .05); n += k; rgb.forEach((v, j) => c[j] += v * k);
+    }
+    return c.map(v => mix(grey, n ? v / n : grey, vivid));
+  });
+}
+function blurred(px) {
+  let a = new Float32Array(SW * SH * 4), b = new Float32Array(a.length);
+  for (let i = 0; i < a.length; i++) a[i] = (px[i] / 255) ** 2.2;
+  const R = 18, k = Array.from({ length: 2 * R + 1 }, (_, i) => Math.exp(-((i - R) ** 2) / 98)), sum = k.reduce((x, y) => x + y);
+  for (const [dx, dy] of [[1, 0], [0, 1]]) {
+    for (let y = 0; y < SH; y++) for (let x = 0; x < SW; x++) for (let c = 0; c < 4; c++) {
+      let s = 0; for (let i = -R; i <= R; i++) s += k[i + R] * a[(clamp(y + dy * i, 0, SH - 1) * SW + clamp(x + dx * i, 0, SW - 1)) * 4 + c];
+      b[(y * SW + x) * 4 + c] = s / sum;
+    }
+    [a, b] = [b, a];
+  }
+  return a;
+}
+async function loadGames(list) {
+  games = await Promise.all(list.map(async ({ name, src }) => {
+    const im = await loadImage(src), draw = (w, h) => { // fill the card, cropping what hangs over
+      const c = canvas(w, h).getContext('2d', { willReadFrequently: true }), k = Math.max(w / im.width, h / im.height);
+      c.imageSmoothingQuality = 'high'; c.drawImage(im, (w - im.width * k) / 2, (h - im.height * k) / 2, im.width * k, im.height * k);
+      return c.getImageData(0, 0, w, h).data; };
+    const small = draw(SW, SH);
+    return { name, src, px: draw(AW, AH), small, soft: blurred(small) };
+  }));
+  const n = games.length, A = gl.TEXTURE_2D_ARRAY;
+  texture(1, A, gl.LINEAR_MIPMAP_LINEAR); gl.texImage3D(A, 0, gl.RGBA8, AW, AH, n, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  games.forEach((g, i) => gl.texSubImage3D(A, 0, 0, 0, i, AW, AH, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(g.px.buffer))); gl.generateMipmap(A);
+  texture(2, A, gl.LINEAR); gl.texImage3D(A, 0, gl.RGBA16F, SW, SH, n, 0, gl.RGBA, gl.FLOAT, null);
+  games.forEach((g, i) => gl.texSubImage3D(A, 0, 0, 0, i, SW, SH, 1, gl.RGBA, gl.FLOAT, g.soft));
+  palettes.base = palettes.now = null;
+}
+const palettes = { base: null, now: null };
+/** The three colors of every card, redone only when the variety changes. */
+function palette(which) {
+  const variety = TABS.games[which].variety / 100;
+  if (palettes[which]?.variety === variety) return palettes[which].colors;
+  const colors = games.map(g => threeColors(g.small, variety)); palettes[which] = { variety, colors };
+  texture(which === 'base' ? 3 : 4, gl.TEXTURE_2D, gl.NEAREST);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, games.length * 3, 1, 0, gl.RGBA, gl.FLOAT, new Float32Array(colors.flat().flatMap(c => [...c, 1])));
+  return colors;
+}
+
+const items = () => tab === 'consoles' ? DATA.consoles : games;
+const wraps = () => items().length >= 5;
+let drag = null;
+function position(now) {
+  if (drag?.moved) return drag.pos;
+  const p = T().pos, f = p.ms ? clamp((now - p.t0) / p.ms, 0, 1) : 1;
+  return p.index - p.start * (1 - f) ** (T().now.ease ?? 3);
+}
+function slideTo(index) {
+  const now = performance.now(), at = position(now);
+  Object.assign(T().pos, { index, start: index - at, t0: now, ms: T().now.slide }); caption();
+}
+const step = delta => { const to = T().pos.index + delta; slideTo(wraps() ? to : clamp(to, 0, items().length - 1)); };
+
+/** The light of the original and of the tuned settings: each trails and sways at its own pace. */
+const lights = { base: { at: null, sway: 0, clock: 0 }, now: { at: null, sway: 0, clock: 0 } };
+let last = 0, splitAt = null;
+const WRAP = 628.3185307;
+function draw(which, pos) {
+  const t = T(), S = t[which], g = t.gl, n = items().length, f = (k, v) => gl.uniform1f(g.at(k), v);
+  gl.useProgram(g.p);
+  for (const [k, v] of Object.entries(constants(t, S))) f(k, v);
+  const lap = wraps() ? Math.floor(pos / n) * n : 0;
+  gl.uniform2f(g.at('uRes'), gl.canvas.width, gl.canvas.height); f('uCount', n); f('uWrap', wraps() ? 1 : 0);
+  f('uPos', pos - lap); f('uLight', lights[which].at - lap); f('uTime', lights[which].clock); f('uSway', lights[which].sway); f('uRowY', S.row / 100);
+  gl.uniform1fv(g.at('uX'), slotOffsets(S)); gl.uniform1fv(g.at('uK'), slotSizes(S));
+  if (tab === 'consoles') {
+    const c = new Float32Array(48); DATA.consoles.forEach((x, i) => c.set(linear(S['c_' + x.id]), i * 3));
+    gl.uniform3fv(g.at('uColor'), c); gl.uniform1i(g.at('uAtlas'), 0);
+  } else { palette(which); gl.uniform3fv(g.at('uCard'), cardShape(S)); gl.uniform1i(g.at('uArt'), 1); gl.uniform1i(g.at('uSoft'), 2); gl.uniform1i(g.at('uPalette'), which === 'base' ? 3 : 4); }
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+function render(pos) {
+  const w = gl.canvas.width, h = gl.canvas.height;
+  gl.viewport(0, 0, w, h); gl.disable(gl.SCISSOR_TEST); draw('now', pos);
+  if (splitAt !== null) { gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, Math.round(w * splitAt), h); draw('base', pos); }
+}
+function advance(dt, pos) {
+  for (const [k, l] of Object.entries(lights)) {
+    const S = T()[k], pace = dt * (S.speed ?? 100) / 100; l.clock = (l.clock + pace) % WRAP; l.sway = (l.sway + pace * S.drift / 100) % WRAP;
+    l.at = l.at === null || Math.abs(pos - l.at) < .0005 ? pos : pos - (pos - l.at) * Math.exp(-dt / follow.to(S.trail));
+  }
+}
+function frame(now) {
+  requestAnimationFrame(frame);
+  const pos = position(now); advance(clamp((now - last) / 1000, 0, .05), pos); last = now; render(pos);
+}
+
+// ---- screen text
+const ROWS = ['Watching', 'Apps', 'Games', 'Playing', 'Favorites'];
+function caption() {
+  const list = items(); if (!list.length) return;
+  const x = list[mod(T().pos.index, list.length)], on = tab === 'consoles' ? 'Games' : 'Playing';
+  $('title').textContent = x.name; $('sub').textContent = tab === 'games' ? 'Last played 3h ago' : x.id === 'SCAN' ? '' : '34 games';
+  $('rows').replaceChildren(...ROWS.flatMap((r, i) => { const e = el(r === on ? 'b' : 'span', { textContent: r }); return i ? [el('span', { textContent: '·' }), e] : [e]; }));
+}
+function tell() { const d = new Date, p = o => d.toLocaleString('en-US', o); $('clock').textContent = `${p({ weekday: 'short' })} ${d.getDate()} ${p({ month: 'short' })} ${p({ hour: 'numeric', minute: '2-digit' })}`; }
+tell(); setInterval(tell, 10000);
+
+// ---- panel
+function el(tag, props = {}, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }
+let refresh = [];
+function changed() { keep(tab, JSON.stringify(T().now)); refresh.forEach(f => f()); }
+function set(key, value) { T().now[key] = value; changed(); }
+const looks = () => recall('looks.' + tab, []);
+
+function slider([key, label, min, max, , , unit = '']) {
+  const id = 's_' + key, base = T().base[key], left = v => `calc(8px + (100% - 16px) * ${(v - min) / (max - min)})`;
+  const range = el('input', { type: 'range', id, min, max, step: 1 }), box = el('input', { type: 'number', min, max, step: 'any' });
+  const back = el('button', { className: 'back', textContent: '↺' }), notch = el('i');
+  box.setAttribute('aria-label', `${label} value`); back.setAttribute('aria-label', `Reset ${label}`); notch.style.left = left(base);
+  range.oninput = () => set(key, Math.abs(+range.value - base) < 1 ? base : +range.value);
+  box.onchange = () => set(key, box.value === '' ? T().now[key] : clamp(r1(+box.value), min, max));
+  back.onclick = () => set(key, base);
+  refresh.push(() => { const v = T().now[key]; range.value = v; range.style.setProperty('--p', left(v)); box.value = v; back.style.visibility = v === base ? 'hidden' : ''; });
+  return el('div', { className: 'row' }, el('label', { htmlFor: id, textContent: unit ? `${label} (${unit})` : label }), back, box, el('div', { className: 'track' }, notch, range));
+}
+function swatches() {
+  return el('div', { className: 'swatches' }, ...DATA.consoles.map(x => {
+    const key = 'c_' + x.id, c = el('input', { type: 'color' }); c.oninput = () => set(key, c.value);
+    refresh.push(() => c.value = T().now[key]); return el('label', {}, c, x.label); }));
+}
+function art() {
+  const css = c => `rgb(${c.map(v => Math.round(clamp(v, 0, 1) ** (1 / 2.2) * 255))})`;
+  const grid = el('div', { className: 'art' }, ...games.map((g, i) => {
+    const strip = [0, 1, 2].map(() => el('em')), b = el('button', {}, el('img', { src: g.src, alt: '' }), el('span', {}, ...strip));
+    refresh.push(() => palette('now')[i].forEach((c, j) => strip[j].style.background = css(c)));
+    b.setAttribute('aria-label', g.name);
+    b.onclick = () => { const n = games.length, d = i - mod(T().pos.index, n), half = Math.floor(n / 2); step(wraps() ? mod(d + half, n) - half : d); }; return b; }));
+  const acts = el('div', { className: 'looks' }, el('button', { textContent: 'Change art', onclick: () => $('pick').click() }));
+  if (ownArt) acts.append(el('button', { textContent: 'Original art', onclick: () => useArt(DATA.games, false) }));
+  return [grid, acts];
+}
+function lookList() {
+  const box = el('div', { className: 'looks' });
+  const fill = () => box.replaceChildren(...looks().map((l, i) => {
+    const S = complete(T(), l.S), use = el('button', { textContent: l.name, onclick: () => { T().now = S; changed(); } });
+    use.setAttribute('aria-pressed', Object.keys(S).every(k => S[k] === T().now[k]));
+    const del = el('button', { textContent: '×', onclick: () => { keep('looks.' + tab, JSON.stringify(looks().filter((_, j) => j !== i))); fill(); } });
+    del.setAttribute('aria-label', `Delete ${l.name}`); return el('div', {}, use, del); }),
+    el('button', { textContent: 'Save look', onclick: () => { $('lookName').value = `Look ${looks().length + 1}`; $('naming').showModal(); $('lookName').select(); } }));
+  refresh.push(fill); return box;
+}
+function show(name) {
+  tab = name; keep('tab', JSON.stringify(name)); lights.base.at = lights.now.at = null; refresh = [];
+  document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === tab));
+  const closed = recall('closed', {}), section = (name, ...kids) => {
+    const id = tab + '/' + name, d = el('details', { open: !closed[id] }, el('summary', { textContent: name }), ...kids);
+    d.ontoggle = () => keep('closed', JSON.stringify({ ...recall('closed', {}), [id]: !d.open })); return d; };
+  $('controls').replaceChildren(...Object.entries(T().groups).map(([g, list]) => section(g, ...list.map(slider))),
+    tab === 'consoles' ? section('Console colors', swatches()) : section('Pictures', ...art()), section('Saved looks', lookList()));
+  refresh.forEach(f => f()); caption(); $('controls').scrollTop = 0;
+}
+
+async function useArt(list, own) {
+  try { await loadGames(list); } catch { return oops('One of those pictures could not be opened, so the art was not changed.'); }
+  ownArt = own; Object.assign(TABS.games.pos, { index: Math.min(1, games.length - 1), start: 0, ms: 0 }); show('games');
+}
+function openFiles(files) {
+  const list = [...files].filter(f => f.type.startsWith('image/')).slice(0, 24);
+  if (!list.length) return oops('Those files are not pictures.');
+  useArt(list.map(f => ({ name: f.name.replace(/\.[^.]+$/, '').replace(/\s*\(.*?\)/g, '').replace(/_/g, ' '), src: URL.createObjectURL(f) })), true);
+}
+
+// ---- export
+const lit = v => { const s = String(+v.toFixed(4)); return s.includes('.') ? s.replace(/^0\./, '.') : s + '.'; };
+const javaF = v => { const s = String(+v.toFixed(4)); return (s.includes('.') ? s : s + '.0') + 'f'; };
+/** The shader file with the new numbers written over the old ones and nothing else touched. */
+function shaderFile() {
+  const t = T(), c = constants(t, t.now), old = constants(t, t.base);
+  return t.source.replace(CONSTS, (_, list) => `const float ${list.split(',').map(p => { const k = p.split('=')[0].trim(); return c[k] === old[k] ? p : `${k}=${lit(c[k])}`; }).join(',')};`);
+}
+function exportText() {
+  const t = T(), S = t.now, consts = [...shaderFile().matchAll(CONSTS)].map(m => '  ' + m[0]);
+  const list = t.sets.map(([k, label, , , , , unit]) => `${label.toLowerCase()} ${S[k]}${unit ? ' ' + unit : ''}`).join(', ') + '.';
+  const shared = [`  ROW_Y = ${javaF(S.row / 100)}`, `  SWAY_PER_SECOND = ${javaF(S.drift / 100)}`, `  LIGHT_FOLLOW_SECONDS = ${javaF(follow.to(S.trail))}`];
+  if (tab === 'games') return ['Game card ribbon settings, 0 to 100 scale', list, '', 'cards.frag', ...consts, '', 'Java constants', `  ROW_Y = ${javaF(S.row / 100)}`,
+    `  TIME_SCALE = ${javaF(S.speed / 100)}`, `  SWAY_PER_SECOND = ${javaF(S.drift * S.speed / 1e4)}`, `  LIGHT_FOLLOW_SECONDS = ${javaF(follow.to(S.trail))}`,
+    `  SLIDE_MS = ${Math.round(S.slide)}`, `  SLIDE_EASE_POWER = ${javaF(S.ease)}`, `  HUE_REPEAT_WEIGHT = ${javaF(1 - S.variety / 100)}`,
+    `  uK, slot scales = {${slotSizes(S).map(javaF).join(', ')}}`, `  uX, slot offsets in % of screen width = {${slotOffsets(S).map(javaF).join(', ')}}`,
+    `  uCard, half width, half height, corner in % of screen width = {${cardShape(S).map(javaF).join(', ')}}`].join('\n');
+  const sizes = slotSizes(S), biggest = Math.max(...sizes);
+  const hex = x => '0xFF' + S['c_' + x.id].slice(1).toUpperCase(), painted = DATA.consoles.filter(x => S['c_' + x.id] !== x.color);
+  const scan = painted.filter(x => x.id === 'SCAN'), rest = painted.filter(x => x.id !== 'SCAN');
+  return ['Console ribbon settings, 0 to 100 scale', list, '', 'res/raw/ribbon.frag', ...consts, '', 'home/RibbonMath.java', ...shared,
+    `  slotScales() returns {${sizes.map(javaF).join(', ')}}`,
+    // the band that can hold icons has to fit the biggest tier
+    `  ICON_HALF_BOX = ${javaF(constants(t, S).ICON * biggest)} * 1.2f * 0.5f`, `  ICON_LIFT = ${javaF(.816 * biggest)}`, ...scan.map(x => `  SCAN_TILE_COLOR = ${hex(x)}`), '',
+    'home/CarouselSlide.java', `  RIBBON_SLIDE_NANOS = ${Math.round(S.slide)}_000_000L`,
+    ...rest.length ? ['', 'games/ConsolePlatform.java, glowColor', ...rest.map(x => `  ${x.id} ${hex(x)}`)] : []].join('\n');
+}
+$('export').onclick = () => { $('code').textContent = exportText(); $('file').textContent = `Download ${T().file}`; $('copy').textContent = 'Copy'; $('out').showModal(); };
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('code').textContent); $('copy').textContent = 'Copied'; }
+  catch { getSelection().selectAllChildren($('code')); oops('The browser blocked copying. The text is selected, so Ctrl+C will copy it.'); } };
+$('file').onclick = () => { const a = el('a', { href: URL.createObjectURL(new Blob([shaderFile()], { type: 'text/plain' })), download: T().file }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
+$('close').onclick = () => $('out').close(); $('cancel').onclick = () => $('naming').close();
+$('naming').onsubmit = () => { const name = $('lookName').value.trim() || 'Look'; keep('looks.' + tab, JSON.stringify([...looks().filter(l => l.name !== name), { name, S: T().now }])); changed(); };
+
+// ---- buttons, keys, dragging
+document.querySelector('.tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) show(b.dataset.tab); };
+$('reset').onclick = () => { T().now = { ...T().base }; changed(); };
+$('prev').onclick = () => step(-1); $('next').onclick = () => step(1);
+$('full').onclick = () => $('stage').requestFullscreen().catch(() => oops('This browser did not allow full screen.'));
+function setSplit(v) { splitAt = v; $('split').hidden = v === null; $('split').style.left = (v ?? 0) * 100 + '%'; $('compare').setAttribute('aria-pressed', v !== null); }
+$('compare').onclick = () => setSplit(splitAt === null ? .5 : null);
+$('split').onpointerdown = e => { e.stopPropagation(); $('split').setPointerCapture(e.pointerId); };
+$('split').onpointermove = e => { if (!e.buttons) return; const r = $('stage').getBoundingClientRect(); setSplit(clamp((e.clientX - r.left) / r.width, .02, .98)); };
+addEventListener('keydown', e => {
+  if (document.querySelector('dialog[open]') || e.target.matches('input') || !/^Arrow(Left|Right)$/.test(e.key)) return;
+  e.preventDefault(); step(e.key === 'ArrowLeft' ? -1 : 1);
+});
+const stage = $('stage');
+stage.onpointerdown = e => { drag = { x: e.clientX, from: position(performance.now()), moved: false }; stage.setPointerCapture(e.pointerId); };
+stage.onpointermove = e => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x, to = drag.from - dx / (stage.clientWidth * slotOffsets(T().now)[1] / 100);
+  drag.pos = wraps() ? to : clamp(to, 0, items().length - 1); if (Math.abs(dx) > 6) drag.moved = true;
+};
+const drop = () => { const to = Math.round(drag.pos), from = drag.pos; drag = null; Object.assign(T().pos, { index: to, start: to - from, t0: performance.now(), ms: T().now.slide }); caption(); };
+stage.onpointerup = e => {
+  if (!drag) return; if (drag.moved) return drop(); drag = null;
+  const r = stage.getBoundingClientRect(), x = ((e.clientX - r.left) / r.width - .5) * 100, o = slotOffsets(T().now);
+  if ((e.clientY - r.top) / r.height < .64) return;
+  const slot = [0, 1, 2].reduce((a, i) => Math.abs(Math.abs(x) - o[i]) < Math.abs(Math.abs(x) - o[a]) ? i : a, 0);
+  if (slot) step(Math.sign(x) * slot);
+};
+stage.onpointercancel = () => { if (drag?.moved) drop(); drag = null; };
+$('pick').onchange = e => { openFiles(e.target.files); e.target.value = ''; };
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files.length) openFiles(e.dataTransfer.files); });
+
+async function start() {
+  if (!gl) return oops('This browser cannot draw the ribbon because WebGL 2 is off. Chrome and Edge can.');
+  try { for (const t of Object.values(TABS)) t.gl = program(t.source); await loadIcons(); await loadGames(DATA.games); }
+  catch (e) { console.error(e); return oops('The ribbon could not be drawn: ' + e.message); }
+  new ResizeObserver(() => { gl.canvas.width = clamp(Math.round(stage.clientWidth * devicePixelRatio), 320, 1920); gl.canvas.height = Math.round(gl.canvas.width * stage.clientHeight / stage.clientWidth); }).observe(stage);
+  show(tab); requestAnimationFrame(frame);
+}
+start();
+</script></body></html>
