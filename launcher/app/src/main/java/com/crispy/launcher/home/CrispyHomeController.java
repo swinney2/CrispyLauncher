@@ -142,6 +142,10 @@ public final class CrispyHomeController {
         btnWifi = activity.findViewById(R.id.crispy_btn_wifi);
         btnSettings = activity.findViewById(R.id.crispy_btn_settings);
         heroTitle = activity.findViewById(R.id.crispy_hero_title);
+        mainContent.addOnLayoutChangeListener((view, left, top, right, bottom,
+                oldLeft, oldTop, oldRight, oldBottom) -> {
+            if (right - left != oldRight - oldLeft) updateHeroTitleSize();
+        });
         heroSubtitle = activity.findViewById(R.id.crispy_hero_subtitle);
         rowSwitcher = activity.findViewById(R.id.crispy_row_switcher);
         carousel = activity.findViewById(R.id.crispy_carousel);
@@ -804,6 +808,7 @@ public final class CrispyHomeController {
                 float targetScale = hasFocus ? OneLightTokens.FOCUS_TEXT_SCALE : 1f;
                 v.animate().scaleX(targetScale).scaleY(targetScale)
                         .setDuration(OneLightTokens.TEXT_FADE_MS / 2L).start();
+                updateRowTabStyling();
                 updateRowDimState();
                 if (hasFocus) {
                     oneLightGlow.focusOn(v, OneLightGlowDrawable.Preset.SMALL, currentOneLightColor());
@@ -812,7 +817,7 @@ public final class CrispyHomeController {
         }
         carousel.setOnFocusChangeListener((v, hasFocus) -> {
             updateRowDimState();
-            if (hasFocus) oneLightGlow.hide(false);
+            if (hasFocus) oneLightGlow.returnToRow(currentOneLightColor());
         });
 
         btnSearch.setOnClickListener(v ->
@@ -968,13 +973,15 @@ public final class CrispyHomeController {
 
     private void updateRowTabStyling() {
         int lightColor = currentOneLightColor();
+        boolean headerFocused = btnSearch.hasFocus() || btnWifi.hasFocus() || btnSettings.hasFocus();
         for (Map.Entry<HomeRow, TextView> entry : rowTabs.entrySet()) {
             boolean isActive = entry.getKey() == activeRow;
             TextView tab = entry.getValue();
             boolean isFocused = tab.hasFocus();
             tab.setTypeface(isActive || isFocused ? interBold : interRegular);
             tab.setTextColor(isActive || isFocused ? colorTextPrimary : colorTextSecondary);
-            tab.setAlpha(isFocused ? 1f : (isActive ? 0.92f : OneLightTokens.QUIET_ALPHA));
+            tab.setAlpha(isFocused ? 1f : isActive && !headerFocused ? 1f
+                    : isActive ? Math.max(0.75f, OneLightTokens.QUIET_ALPHA) : OneLightTokens.QUIET_ALPHA);
             float targetScale = isFocused ? OneLightTokens.FOCUS_TEXT_SCALE : 1f;
             tab.animate().scaleX(targetScale).scaleY(targetScale)
                     .setDuration(OneLightTokens.TEXT_FADE_MS / 2L).start();
@@ -1009,12 +1016,25 @@ public final class CrispyHomeController {
         return 0xFFE8EEF7;
     }
 
+    private void updateHeroTitleSize() {
+        int width = mainContent.getWidth();
+        if (width <= 0) return;
+        CharSequence title = heroTitle.getText();
+        int length = Character.codePointCount(title, 0, title.length());
+        float titleScale = length > 26 ? 0.83f : 1f;
+        float sizePx = width * OneLightTokens.TITLE_SIZE_CQW / 100f * titleScale;
+        if (heroTitle.getTextSize() != sizePx) {
+            heroTitle.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, sizePx);
+        }
+    }
+
     private void setHeroTextAnimated(String title, String subtitle) {
         String safeTitle = title != null ? title : "";
         String safeSub = subtitle != null ? subtitle : "";
         boolean changed = !safeTitle.equals(String.valueOf(heroTitle.getText()))
                 || !safeSub.equals(String.valueOf(heroSubtitle.getText()));
         heroTitle.setText(safeTitle);
+        updateHeroTitleSize();
         heroSubtitle.setText(safeSub);
         if (changed) {
             heroTitle.animate().cancel();

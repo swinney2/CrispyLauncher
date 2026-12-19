@@ -113,7 +113,7 @@ public final class OneLightGlowLayerView extends View {
             newHalfH = Math.max(h * 1.85f, getHeight() * 0.10f);
         }
 
-        if (!hasPosition || immediate || alpha < 0.02f) {
+        if (!hasPosition || immediate) {
             cancelAnim();
             cx = targetCx = newCx;
             cy = targetCy = newCy;
@@ -136,6 +136,36 @@ public final class OneLightGlowLayerView extends View {
         targetHalfH = newHalfH;
         targetAlpha = 1f;
 
+        animateToTarget(OneLightTokens.LIGHT_TRAVEL_MS);
+    }
+
+    /** Move the control glow back into the row, where the carousel owns the focus treatment. */
+    public void returnToRow(int argb) {
+        if (getWidth() <= 0 || getHeight() <= 0) return;
+        setLightColor(argb);
+        float rowX = getWidth() * 0.5f;
+        float rowY = getHeight() * OneLightTokens.ROW_Y;
+        if (!hasPosition || alpha <= 0.01f) {
+            cancelAnim();
+            cx = targetCx = rowX;
+            cy = targetCy = rowY;
+            halfW = targetHalfW = getWidth() * OneLightTokens.ROW_SPOT_WIDTH;
+            halfH = targetHalfH = getHeight() * 0.10f;
+            alpha = targetAlpha = 0f;
+            hasPosition = true;
+            invalidate();
+            return;
+        }
+        startCx = cx;
+        startCy = cy;
+        startHalfW = halfW;
+        startHalfH = halfH;
+        startAlpha = alpha;
+        targetCx = rowX;
+        targetCy = rowY;
+        targetHalfW = getWidth() * OneLightTokens.ROW_SPOT_WIDTH;
+        targetHalfH = getHeight() * 0.10f;
+        targetAlpha = 0f;
         animateToTarget(OneLightTokens.LIGHT_TRAVEL_MS);
     }
 
