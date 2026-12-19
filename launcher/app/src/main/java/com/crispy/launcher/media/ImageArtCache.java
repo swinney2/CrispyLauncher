@@ -49,9 +49,14 @@ public final class ImageArtCache {
         void onResult(String uri, Bitmap thumbnailOrNull, int width, int height, boolean valid);
     }
 
+    public interface PickerResolvedProbeCallback {
+        void onResult(String resolvedUri, Bitmap thumbnailOrNull, int width, int height, boolean valid);
+    }
+
     private static final String TAG = "Crispy.ArtCache";
     private static final int MAX_DIM_PX = 768;
     private static final int MAX_COMMUNITY_WIDTH_PX = 1280;
+    private static final int MAX_PIN_WIDTH_PX = 1920;
     private static final int MAX_PICKER_THUMB_WIDTH_PX = 480;
     private static final long MAX_DOWNLOAD_BYTES = 8L * 1024L * 1024L;
     private static final long MAX_DISK_BYTES = 48L * 1024L * 1024L;
@@ -171,6 +176,10 @@ public final class ImageArtCache {
                 if (diskFile != null && diskFile.isFile() && diskFile.length() > 0L) {
                     decoded = decodeDiskFile(diskFile);
                     if (decoded != null) {
+                        if (pinSlot != null && !ArtworkCrop.matchesAspect(
+                                decoded.getWidth(), decoded.getHeight(), pinSlot.targetAspect)) {
+                            decoded = ArtworkCrop.cropBitmap(decoded, pinSlot.targetAspect);
+                        }
                         diskFile.setLastModified(System.currentTimeMillis());
                     }
                 }
@@ -179,21 +188,22 @@ public final class ImageArtCache {
                         String uri = candidateUris.get(i);
                         if (uri == null || uri.isEmpty()) continue;
                         boolean isExplicitPin = (pinSlot != null && i == 0);
-                        ArtworkSlot manualSlot = isExplicitPin ? pinSlot : null;
-                        boolean validateGameArt = (isAutoGame || pinSlot != null) && !uri.contains("/Named_Snaps/");
+                        boolean validateAutoArt = !isExplicitPin
+                                && (isAutoGame || pinSlot != null)
+                                && !uri.contains("/Named_Snaps/")
+                                && !uri.contains("/Named_Titles/");
                         try {
-                            decoded = fetchAndDecode(appCtx, uri, manualSlot, validateGameArt);
-                            if (decoded != null && validateGameArt) {
-                                boolean ratioOk = isExplicitPin
-                                        ? GameArtFetcher.fitsManualSlot(pinSlot, decoded.getWidth(), decoded.getHeight())
-                                        : GameArtFetcher.fitsLandscape(decoded.getWidth(), decoded.getHeight());
-                                boolean brightnessOk = isExplicitPin
-                                        || !uri.startsWith("https://")
-                                        || !brightPoster(decoded);
+                            decoded = fetchAndDecode(appCtx, uri, isExplicitPin, pinSlot, validateAutoArt);
+                            if (decoded != null && validateAutoArt) {
+                                boolean ratioOk = GameArtFetcher.fitsLandscape(decoded.getWidth(), decoded.getHeight());
+                                boolean brightnessOk = !uri.startsWith("https://") || !brightPoster(decoded);
                                 if (!ratioOk || !brightnessOk) {
                                     decoded.recycle();
                                     decoded = null;
                                 }
+                            }
+                            if (decoded != null && isExplicitPin) {
+                                decoded = ArtworkCrop.cropBitmap(decoded, pinSlot.targetAspect);
                             }
                             if (decoded != null) {
                                 if (diskFile != null) writeDiskCache(diskFile, decoded);
@@ -235,8 +245,8 @@ public final class ImageArtCache {
 
     /**
      * Probes a single candidate for the Artwork Picker on a dedicated 2-thread executor.
-     * Streams capped responses to disk (never heap), caches probed dimensions, validates
-     * against slot's manual aspect band, and decodes <=480px thumbnails into a separate 6 MiB cache.
+     * Never rejects images for shape; filters only broken or too-small images, and center-crops
+     * thumbnails to slot.targetAspect so the picker preview matches the displayed slot 1:1.
      */
     public static void probePickerCandidate(
             Context context,
@@ -245,16 +255,32 @@ public final class ImageArtCache {
             AtomicBoolean cancelled,
             PickerProbeCallback callback
     ) {
+        boolean isRetro = uri != null && (uri.contains("/Named_Snaps/") || uri.contains("/Named_Titles/"));
+        probePickerCandidate(context, uri, uri, slot, isRetro, 0, 0, cancelled, callback);
+    }
+
+    public static void probePickerCandidate(
+            Context context,
+            String uri,
+            String thumbUri,
+            ArtworkSlot slot,
+            boolean isRetroScreenshot,
+            int knownWidth,
+            int knownHeight,
+            AtomicBoolean cancelled,
+            PickerProbeCallback callback
+    ) {
         if (context == null || uri == null || uri.isEmpty() || slot == null || callback == null) {
             return;
         }
+        final String fetchUri = (thumbUri != null && !thumbUri.isEmpty()) ? thumbUri : uri;
         Context appCtx = context.getApplicationContext();
-        String thumbKey = uri + "@" + slot.key;
+        String thumbKey = uri + "@" + slot.key + ":cc";
         Bitmap cachedThumb = PICKER_THUMB_CACHE.get(thumbKey);
         if (cachedThumb != null && !cachedThumb.isRecycled()) {
             int[] dims = ArtworkOverridesStore.getCachedDims(appCtx, uri);
-            int w = dims != null && dims[0] > 0 ? dims[0] : cachedThumb.getWidth();
-            int h = dims != null && dims[1] > 0 ? dims[1] : cachedThumb.getHeight();
+            int w = dims != null && dims[0] > 0 ? dims[0] : (knownWidth > 0 ? knownWidth : cachedThumb.getWidth());
+            int h = dims != null && dims[1] > 0 ? dims[1] : (knownHeight > 0 ? knownHeight : cachedThumb.getHeight());
             if (cancelled == null || !cancelled.get()) {
                 MAIN.post(() -> {
                     if (cancelled == null || !cancelled.get()) {
@@ -267,86 +293,167 @@ public final class ImageArtCache {
 
         PICKER_EXEC.execute(() -> {
             if (cancelled != null && cancelled.get()) return;
+            ProbeOutcome outcome = probeSync(appCtx, uri, fetchUri, slot, isRetroScreenshot, knownWidth, knownHeight, cancelled);
+            if (cancelled != null && cancelled.get()) return;
+            postProbeResult(cancelled, callback, uri, outcome.thumb, outcome.width, outcome.height, outcome.valid);
+        });
+    }
 
-            int[] cachedDims = ArtworkOverridesStore.getCachedDims(appCtx, uri);
-            if (cachedDims != null) {
-                if (cachedDims[0] == 0 && cachedDims[1] == 0) {
-                    postProbeResult(cancelled, callback, uri, null, 0, 0, false);
+    /**
+     * Probes an ordered list of fallback URIs (e.g. Libretro filename variants) sequentially
+     * and reports the first valid hit so duplicate screenshot tiles are never shown.
+     */
+    public static void probePickerVariants(
+            Context context,
+            List<String> uris,
+            ArtworkSlot slot,
+            boolean isRetroScreenshot,
+            AtomicBoolean cancelled,
+            PickerResolvedProbeCallback callback
+    ) {
+        if (context == null || uris == null || uris.isEmpty() || slot == null || callback == null) {
+            return;
+        }
+        Context appCtx = context.getApplicationContext();
+        PICKER_EXEC.execute(() -> {
+            if (cancelled != null && cancelled.get()) return;
+            for (String candidateUri : uris) {
+                if (cancelled != null && cancelled.get()) return;
+                if (candidateUri == null || candidateUri.isEmpty()) continue;
+                String thumbKey = candidateUri + "@" + slot.key + ":cc";
+                Bitmap cachedThumb = PICKER_THUMB_CACHE.get(thumbKey);
+                if (cachedThumb != null && !cachedThumb.isRecycled()) {
+                    int[] dims = ArtworkOverridesStore.getCachedDims(appCtx, candidateUri);
+                    int w = dims != null && dims[0] > 0 ? dims[0] : cachedThumb.getWidth();
+                    int h = dims != null && dims[1] > 0 ? dims[1] : cachedThumb.getHeight();
+                    MAIN.post(() -> {
+                        if (cancelled == null || !cancelled.get()) {
+                            callback.onResult(candidateUri, cachedThumb, w, h, true);
+                        }
+                    });
                     return;
                 }
-                if (!slot.fitsManual(cachedDims[0], cachedDims[1])) {
-                    postProbeResult(cancelled, callback, uri, null, cachedDims[0], cachedDims[1], false);
+                ProbeOutcome outcome = probeSync(appCtx, candidateUri, candidateUri, slot, isRetroScreenshot, 0, 0, cancelled);
+                if (outcome.valid && outcome.thumb != null && !outcome.thumb.isRecycled()) {
+                    MAIN.post(() -> {
+                        if (cancelled == null || !cancelled.get()) {
+                            callback.onResult(candidateUri, outcome.thumb, outcome.width, outcome.height, true);
+                        }
+                    });
                     return;
                 }
             }
-
-            File tmpFile = null;
-            boolean ownsTmpFile = false;
-            try {
-                File sourceFile;
-                if (uri.startsWith("file://")) {
-                    sourceFile = new File(uri.substring("file://".length()));
-                    if (!sourceFile.isFile()) {
-                        postProbeResult(cancelled, callback, uri, null, 0, 0, false);
-                        return;
+            if (cancelled == null || !cancelled.get()) {
+                String first = uris.get(0);
+                MAIN.post(() -> {
+                    if (cancelled == null || !cancelled.get()) {
+                        callback.onResult(first, null, 0, 0, false);
                     }
-                } else if (uri.startsWith("http://") || uri.startsWith("https://")) {
-                    tmpFile = createTempArtFile(appCtx, "probe_");
-                    ownsTmpFile = true;
-                    boolean ok = streamHttpToFile(uri, tmpFile, cancelled);
-                    if (!ok) {
-                        if (cancelled == null || !cancelled.get()) {
-                            postProbeResult(cancelled, callback, uri, null, 0, 0, false);
-                        }
-                        return;
-                    }
-                    sourceFile = tmpFile;
-                } else {
-                    postProbeResult(cancelled, callback, uri, null, 0, 0, false);
-                    return;
-                }
-
-                if (cancelled != null && cancelled.get()) return;
-
-                BitmapFactory.Options bounds = new BitmapFactory.Options();
-                bounds.inJustDecodeBounds = true;
-                BitmapFactory.decodeFile(sourceFile.getAbsolutePath(), bounds);
-                int w = bounds.outWidth;
-                int h = bounds.outHeight;
-                if (w <= 0 || h <= 0) {
-                    postProbeResult(cancelled, callback, uri, null, 0, 0, false);
-                    return;
-                }
-                ArtworkOverridesStore.putCachedDims(appCtx, uri, w, h);
-
-                if (!slot.fitsManual(w, h)) {
-                    postProbeResult(cancelled, callback, uri, null, w, h, false);
-                    return;
-                }
-
-                BitmapFactory.Options decodeOpts = new BitmapFactory.Options();
-                decodeOpts.inPreferredConfig = Bitmap.Config.ARGB_8888;
-                decodeOpts.inSampleSize = computeSampleSize(w, MAX_PICKER_THUMB_WIDTH_PX);
-                Bitmap raw = BitmapFactory.decodeFile(sourceFile.getAbsolutePath(), decodeOpts);
-                if (raw == null) {
-                    postProbeResult(cancelled, callback, uri, null, w, h, false);
-                    return;
-                }
-                Bitmap thumb = scaleDownIfWider(raw, MAX_PICKER_THUMB_WIDTH_PX);
-                PICKER_THUMB_CACHE.put(thumbKey, thumb);
-                postProbeResult(cancelled, callback, uri, thumb, w, h, true);
-            } catch (ConfirmedMissException miss) {
-                ArtworkOverridesStore.putCachedDims(appCtx, uri, 0, 0);
-                postProbeResult(cancelled, callback, uri, null, 0, 0, false);
-            } catch (Exception e) {
-                Log.w(TAG, "Picker probe error for " + uri + ": " + e.getMessage());
-                postProbeResult(cancelled, callback, uri, null, 0, 0, false);
-            } finally {
-                if (ownsTmpFile && tmpFile != null && tmpFile.exists()) {
-                    tmpFile.delete();
-                }
+                });
             }
         });
+    }
+
+    private static final class ProbeOutcome {
+        final Bitmap thumb;
+        final int width;
+        final int height;
+        final boolean valid;
+
+        ProbeOutcome(Bitmap thumb, int width, int height, boolean valid) {
+            this.thumb = thumb;
+            this.width = width;
+            this.height = height;
+            this.valid = valid;
+        }
+    }
+
+    private static ProbeOutcome probeSync(
+            Context appCtx,
+            String canonicalUri,
+            String fetchUri,
+            ArtworkSlot slot,
+            boolean isRetroScreenshot,
+            int knownWidth,
+            int knownHeight,
+            AtomicBoolean cancelled
+    ) {
+        String thumbKey = canonicalUri + "@" + slot.key + ":cc";
+        int[] cachedDims = ArtworkOverridesStore.getCachedDims(appCtx, canonicalUri);
+        if (cachedDims != null && cachedDims[0] == 0 && cachedDims[1] == 0) {
+            return new ProbeOutcome(null, 0, 0, false);
+        }
+        int reportW = cachedDims != null && cachedDims[0] > 0 ? cachedDims[0] : knownWidth;
+        int reportH = cachedDims != null && cachedDims[1] > 0 ? cachedDims[1] : knownHeight;
+        if (reportW > 0 && reportH > 0 && !ArtworkCrop.isSharpEnough(slot, reportW, reportH, isRetroScreenshot)) {
+            return new ProbeOutcome(null, reportW, reportH, false);
+        }
+
+        File tmpFile = null;
+        boolean ownsTmpFile = false;
+        try {
+            File sourceFile;
+            if (fetchUri.startsWith("file://")) {
+                sourceFile = new File(fetchUri.substring("file://".length()));
+                if (!sourceFile.isFile()) {
+                    return new ProbeOutcome(null, 0, 0, false);
+                }
+            } else if (fetchUri.startsWith("http://") || fetchUri.startsWith("https://")) {
+                tmpFile = createTempArtFile(appCtx, "probe_");
+                ownsTmpFile = true;
+                if (!streamHttpToFile(fetchUri, tmpFile, cancelled)) {
+                    return new ProbeOutcome(null, 0, 0, false);
+                }
+                sourceFile = tmpFile;
+            } else {
+                return new ProbeOutcome(null, 0, 0, false);
+            }
+
+            if (cancelled != null && cancelled.get()) {
+                return new ProbeOutcome(null, 0, 0, false);
+            }
+
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(sourceFile.getAbsolutePath(), bounds);
+            int w = bounds.outWidth;
+            int h = bounds.outHeight;
+            if (w <= 0 || h <= 0) {
+                return new ProbeOutcome(null, 0, 0, false);
+            }
+            // Prefer true full-res dimensions if caller supplied them (e.g., SteamGridDB thumb vs full URL).
+            int finalW = (knownWidth > 0 && knownHeight > 0) ? knownWidth : w;
+            int finalH = (knownWidth > 0 && knownHeight > 0) ? knownHeight : h;
+            ArtworkOverridesStore.putCachedDims(appCtx, canonicalUri, finalW, finalH);
+
+            if (!ArtworkCrop.isSharpEnough(slot, finalW, finalH, isRetroScreenshot)) {
+                return new ProbeOutcome(null, finalW, finalH, false);
+            }
+
+            BitmapFactory.Options decodeOpts = new BitmapFactory.Options();
+            decodeOpts.inPreferredConfig = Bitmap.Config.ARGB_8888;
+            // Ensure wide heroes remain sharp vertically after center-crop.
+            int targetDecodeW = w > h * 2.2f ? MAX_PICKER_THUMB_WIDTH_PX * 2 : MAX_PICKER_THUMB_WIDTH_PX;
+            decodeOpts.inSampleSize = computeSampleSize(w, targetDecodeW);
+            Bitmap raw = BitmapFactory.decodeFile(sourceFile.getAbsolutePath(), decodeOpts);
+            if (raw == null) {
+                return new ProbeOutcome(null, finalW, finalH, false);
+            }
+            Bitmap cropped = ArtworkCrop.cropBitmap(raw, slot.targetAspect);
+            Bitmap thumb = scaleDownIfWider(cropped, MAX_PICKER_THUMB_WIDTH_PX);
+            PICKER_THUMB_CACHE.put(thumbKey, thumb);
+            return new ProbeOutcome(thumb, finalW, finalH, true);
+        } catch (ConfirmedMissException miss) {
+            ArtworkOverridesStore.putCachedDims(appCtx, canonicalUri, 0, 0);
+            return new ProbeOutcome(null, 0, 0, false);
+        } catch (Exception e) {
+            Log.w(TAG, "Picker probe error for " + canonicalUri + ": " + e.getMessage());
+            return new ProbeOutcome(null, 0, 0, false);
+        } finally {
+            if (ownsTmpFile && tmpFile != null && tmpFile.exists()) {
+                tmpFile.delete();
+            }
+        }
     }
 
     private static void postProbeResult(
@@ -375,22 +482,32 @@ public final class ImageArtCache {
     private static Bitmap fetchAndDecode(
             Context context,
             String uriString,
-            ArtworkSlot manualSlotOrNull,
-            boolean validateGameArt
+            boolean isExplicitPin,
+            ArtworkSlot pinSlotOrNull,
+            boolean validateAutoArt
     ) throws Exception {
         if (uriString.startsWith("file://")) {
             File f = new File(uriString.substring("file://".length()));
             if (!f.isFile()) return null;
+            if (isExplicitPin) {
+                return decodePinFile(f, pinSlotOrNull);
+            }
             try (InputStream is = new FileInputStream(f)) {
                 return decodeDownsampled(is);
             }
         }
         if (uriString.startsWith("http://") || uriString.startsWith("https://")) {
-            if (uriString.startsWith("https://images.launchbox-app.com/")) {
+            boolean streamToTmp = isExplicitPin
+                    || uriString.startsWith("https://images.launchbox-app.com/")
+                    || uriString.contains("steamgriddb.com/");
+            if (streamToTmp) {
                 File tmpFile = createTempArtFile(context, "lb_");
                 try {
                     if (!streamHttpToFile(uriString, tmpFile, null)) return null;
-                    return decodeCommunityFile(tmpFile, MAX_COMMUNITY_WIDTH_PX, manualSlotOrNull, validateGameArt);
+                    if (isExplicitPin) {
+                        return decodePinFile(tmpFile, pinSlotOrNull);
+                    }
+                    return decodeCommunityFile(tmpFile, MAX_COMMUNITY_WIDTH_PX, null, validateAutoArt);
                 } finally {
                     if (tmpFile.exists()) tmpFile.delete();
                 }
@@ -420,6 +537,20 @@ public final class ImageArtCache {
             if (is == null) return null;
             return decodeDownsampled(is);
         }
+    }
+
+    private static Bitmap decodePinFile(File file, ArtworkSlot slot) {
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inJustDecodeBounds = true;
+        BitmapFactory.decodeFile(file.getAbsolutePath(), options);
+        int w = options.outWidth;
+        int h = options.outHeight;
+        if (w <= 0 || h <= 0) return null;
+        options.inJustDecodeBounds = false;
+        options.inPreferredConfig = Bitmap.Config.ARGB_8888;
+        int targetW = (slot == ArtworkSlot.BACKDROP || w > h * 2.2f) ? MAX_PIN_WIDTH_PX : MAX_COMMUNITY_WIDTH_PX;
+        options.inSampleSize = computeSampleSize(w, targetW);
+        return BitmapFactory.decodeFile(file.getAbsolutePath(), options);
     }
 
     private static File createTempArtFile(Context context, String prefix) throws java.io.IOException {

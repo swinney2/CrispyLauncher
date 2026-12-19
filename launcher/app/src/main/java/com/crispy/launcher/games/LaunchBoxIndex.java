@@ -18,27 +18,51 @@ public final class LaunchBoxIndex {
     private static final Map<String, LaunchBoxIndex> MATCHES = new ConcurrentHashMap<>();
     private static final Set<String> CHECKED = new HashSet<>(); // catalog worker only
     final GameMetadata metadata;
+    /** Automatic candidate URLs (unchanged: first 4 backgrounds + 2 banners). */
     public final List<String> artUrls;
+    /** Expanded picker-only URLs (up to 20 backgrounds + 10 banners). */
+    public final List<String> pickerArtUrls;
+    /** Automatic signature (unchanged: covers only columns 4 & 5). */
     public final String artSignature;
 
     private LaunchBoxIndex(String[] row) {
         metadata = new GameMetadata(row[1], row[2], row[3].isEmpty() ? "" : "Developed by " + row[3]);
-        List<String> urls = new ArrayList<>();
-        appendUrls(urls, row[4]);
-        appendUrls(urls, row[5]);
-        artUrls = Collections.unmodifiableList(urls);
+        List<String> autoUrls = new ArrayList<>();
+        appendUrls(autoUrls, row[4]);
+        appendUrls(autoUrls, row[5]);
+        artUrls = Collections.unmodifiableList(autoUrls);
         artSignature = row[4] + "|" + row[5];
+
+        LinkedHashSet<String> picker = new LinkedHashSet<>();
+        appendUrls(picker, row[4]);
+        if (row.length > 6) appendUrls(picker, row[6]);
+        appendUrls(picker, row[5]);
+        if (row.length > 7) appendUrls(picker, row[7]);
+        pickerArtUrls = Collections.unmodifiableList(new ArrayList<>(picker));
     }
 
-    private static void appendUrls(List<String> out, String csv) {
+    private static void appendUrls(Collection<String> out, String csv) {
         if (csv == null || csv.isEmpty()) return;
         for (String name : csv.split(",")) {
             if (!name.isEmpty()) out.add(CDN + name);
         }
     }
 
+    /** Parse a 6-column or 8-column TSV row (exposed for JVM unit tests). */
+    public static LaunchBoxIndex parseRow(String line) {
+        if (line == null) return null;
+        String[] row = line.split("\t", -1);
+        if (row.length < 6) return null;
+        return new LaunchBoxIndex(row);
+    }
+
     public static LaunchBoxIndex find(GameEntry game) {
         return MATCHES.get(game.id);
+    }
+
+    static void putMatchForTest(String gameId, LaunchBoxIndex index) {
+        if (index == null) MATCHES.remove(gameId);
+        else MATCHES.put(gameId, index);
     }
 
     static void load(Context context, List<GameEntry> games) {
@@ -57,7 +81,7 @@ public final class LaunchBoxIndex {
                     openAssetStream(context, path), StandardCharsets.UTF_8))) {
                 for (String line; (line = reader.readLine()) != null;) {
                     String[] row = line.split("\t", -1);
-                    if (row.length != 6) continue;
+                    if (row.length < 6) continue;
                     String key = GameMetadata.titleKey(row[0]);
                     if (!wanted.containsKey(key)) continue;
                     // Avoid selecting arbitrarily between two unrelated same-name releases.

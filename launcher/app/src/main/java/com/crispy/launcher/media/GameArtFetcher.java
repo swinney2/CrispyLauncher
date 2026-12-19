@@ -24,17 +24,66 @@ public final class GameArtFetcher {
     static final String PIN_BACKDROP_PREFIX = "game-pin:backdrop:v1:";
     private static final String RAW_BASE = "https://raw.githubusercontent.com/libretro-thumbnails/";
 
-    public static final class ArtCandidate {
-        public final String uri;
+    public enum ArtSource {
+        LOCAL("Local"),
+        PUBLISHER("Publisher"),
+        LAUNCHBOX("LaunchBox"),
+        STEAMGRIDDB("SteamGridDB"),
+        SCREENSHOTS("Screenshots");
+
         public final String label;
 
-        public ArtCandidate(String uri, String label) {
-            this.uri = uri;
+        ArtSource(String label) {
             this.label = label;
         }
     }
 
+    public static final class ArtCandidate {
+        public final String uri;
+        public final String thumbUri;
+        public final String label;
+        public final ArtSource source;
+        public final int width;
+        public final int height;
+        public final List<String> fallbackUris;
+
+        public ArtCandidate(String uri, String label) {
+            this(uri, uri, label, ArtSource.LAUNCHBOX, 0, 0, Collections.emptyList());
+        }
+
+        public ArtCandidate(String uri, String thumbUri, String label, ArtSource source, int width, int height) {
+            this(uri, thumbUri, label, source, width, height, Collections.emptyList());
+        }
+
+        public ArtCandidate(
+                String uri,
+                String thumbUri,
+                String label,
+                ArtSource source,
+                int width,
+                int height,
+                List<String> fallbackUris
+        ) {
+            this.uri = uri;
+            this.thumbUri = (thumbUri != null && !thumbUri.isEmpty()) ? thumbUri : uri;
+            this.label = label;
+            this.source = source != null ? source : ArtSource.LAUNCHBOX;
+            this.width = Math.max(0, width);
+            this.height = Math.max(0, height);
+            this.fallbackUris = fallbackUris == null ? Collections.emptyList()
+                    : Collections.unmodifiableList(new ArrayList<>(fallbackUris));
+        }
+
+        public boolean isRetroScreenshot() {
+            return source == ArtSource.SCREENSHOTS;
+        }
+    }
+
     private GameArtFetcher() {}
+
+    public static boolean isPinnedCardKey(String key) {
+        return key != null && key.startsWith(PIN_CARD_PREFIX);
+    }
 
     /** Primary canonical key for Auto caching & deduplication of a game's artwork. */
     public static String primaryKeyFor(GameEntry game) {
@@ -142,8 +191,9 @@ public final class GameArtFetcher {
 
     /**
      * Ordered deduplicated candidates for the manual Artwork Picker.
-     * Never includes /Named_Snaps/ gameplay screenshots or box art.
-     * On BACKDROP, local stem_hero.png/jpg is listed explicitly rather than overriding Match card invisibly.
+     * Sources in order: Local, Publisher, LaunchBox (expanded picker list), Screenshots (picker-only).
+     * SteamGridDB is fetched asynchronously by the picker and merged between LaunchBox and Screenshots.
+     * Never affects candidateUrlsFor() or automatic artwork selection.
      */
     public static List<ArtCandidate> pickerCandidatesFor(GameEntry game, ArtworkSlot slot) {
         List<ArtCandidate> out = new ArrayList<>();
@@ -153,27 +203,41 @@ public final class GameArtFetcher {
         File local = localArtwork(game.romPath, "");
         if (local != null) {
             String uri = "file://" + local.getAbsolutePath();
-            if (seen.add(uri)) out.add(new ArtCandidate(uri, "Local art"));
+            if (seen.add(uri)) out.add(new ArtCandidate(uri, uri, "Local art", ArtSource.LOCAL, 0, 0));
         }
         if (slot == ArtworkSlot.BACKDROP) {
             File localHero = localArtwork(game.romPath, "_hero");
             if (localHero != null) {
                 String uri = "file://" + localHero.getAbsolutePath();
-                if (seen.add(uri)) out.add(new ArtCandidate(uri, "Local backdrop"));
+                if (seen.add(uri)) out.add(new ArtCandidate(uri, uri, "Local backdrop", ArtSource.LOCAL, 0, 0));
             }
         }
         String banner = publisherBanner(game);
         if (banner != null && seen.add(banner)) {
-            out.add(new ArtCandidate(banner, "Publisher"));
+            out.add(new ArtCandidate(banner, banner, "Publisher", ArtSource.PUBLISHER, 0, 0));
         }
         LaunchBoxIndex art = LaunchBoxIndex.find(game);
         if (art != null) {
             int idx = 1;
-            for (String url : art.artUrls) {
+            for (String url : art.pickerArtUrls) {
                 if (url != null && !url.isEmpty() && seen.add(url)) {
-                    out.add(new ArtCandidate(url, "Artwork " + idx));
+                    out.add(new ArtCandidate(url, url, "LaunchBox " + idx, ArtSource.LAUNCHBOX, 0, 0));
                     idx++;
                 }
+            }
+        }
+        List<String> gameplayUrls = remoteCandidateUrlsFor(game.platform, game.fileName);
+        if (!gameplayUrls.isEmpty()) {
+            String primary = gameplayUrls.get(0);
+            if (seen.add(primary)) {
+                out.add(new ArtCandidate(primary, primary, "Gameplay", ArtSource.SCREENSHOTS, 0, 0, gameplayUrls));
+            }
+        }
+        List<String> titleUrls = titleScreenCandidateUrlsFor(game.platform, game.fileName);
+        if (!titleUrls.isEmpty()) {
+            String primary = titleUrls.get(0);
+            if (seen.add(primary)) {
+                out.add(new ArtCandidate(primary, primary, "Title screen", ArtSource.SCREENSHOTS, 0, 0, titleUrls));
             }
         }
         return out;
@@ -220,8 +284,17 @@ public final class GameArtFetcher {
         return prefix + "H2x1_" + game.platform.name() + "_" + slug + "_image1280w.jpg";
     }
 
-    /** Pure, JVM-testable ordered remote candidate URLs for a platform + ROM filename. */
+    /** Pure, JVM-testable ordered remote gameplay snapshot URLs for a platform + ROM filename. */
     public static List<String> remoteCandidateUrlsFor(ConsolePlatform platform, String fileName) {
+        return libretroFolderUrlsFor(platform, fileName, "Named_Snaps");
+    }
+
+    /** Pure, JVM-testable ordered remote title screen URLs for a platform + ROM filename (picker-only). */
+    public static List<String> titleScreenCandidateUrlsFor(ConsolePlatform platform, String fileName) {
+        return libretroFolderUrlsFor(platform, fileName, "Named_Titles");
+    }
+
+    private static List<String> libretroFolderUrlsFor(ConsolePlatform platform, String fileName, String folder) {
         List<String> urls = new ArrayList<>();
         if (platform == null || fileName == null || fileName.isEmpty()) return urls;
         String repoSlug = libretroRepoSlug(platform);
@@ -233,7 +306,7 @@ public final class GameArtFetcher {
 
         List<String> nameVariants = buildNameVariants(baseName);
         for (String variant : nameVariants) {
-            urls.add(RAW_BASE + repoSlug + "/master/Named_Snaps/" + encodePathSegment(variant + ".png"));
+            urls.add(RAW_BASE + repoSlug + "/master/" + folder + "/" + encodePathSegment(variant + ".png"));
         }
         return urls;
     }

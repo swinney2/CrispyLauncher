@@ -315,7 +315,9 @@ public final class TaperedCarouselView extends View {
 
         float bmpAspect = (float) bmp.getWidth() / Math.max(1, bmp.getHeight());
         float rectAspect = rect.width() / Math.max(1f, rect.height());
-        if (bmpAspect < 1.05f) {
+        boolean forceCenterCrop = item.artworkCenterCrop
+                || com.crispy.launcher.media.GameArtFetcher.isPinnedCardKey(item.artworkUri);
+        if (!forceCenterCrop && bmpAspect < 1.05f) {
             // Portrait media: full-bleed darkened color-fill edge-to-edge
             // behind the crisp centered cover so the card never looks like a postage stamp.
             int cropH = Math.round(bmp.getWidth() / rectAspect);
@@ -332,7 +334,7 @@ public final class TaperedCarouselView extends View {
             artDstRect.set(left, rect.top, left + dstW, rect.bottom);
             artPaint.setAlpha(contentAlpha);
             canvas.drawBitmap(bmp, artSrcRect, artDstRect, artPaint);
-        } else if (item.kind == HomeItem.Kind.GAME && bmpAspect > rectAspect) {
+        } else if (!forceCenterCrop && item.kind == HomeItem.Kind.GAME && bmpAspect > rectAspect) {
             // Keep wide banner lettering uncropped and fade its bottom edge smoothly into the card fill.
             artSrcRect.set(0, 0, bmp.getWidth(), bmp.getHeight());
             float artBottom = rect.top + rect.width() / bmpAspect;

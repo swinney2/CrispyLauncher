@@ -1097,11 +1097,15 @@ public final class CrispyHomeController {
     }
 
     private void updateGameItemBitmaps(String gameId, android.graphics.Bitmap bmp) {
+        GameEntry g = findGameById(gameId);
+        boolean pinned = g != null && GameArtFetcher.isPinnedCardKey(
+                GameArtFetcher.cacheKeyFor(activity, g, ArtworkSlot.CARD));
         for (List<HomeItem> list : rowData.values()) {
             if (list == null) continue;
             for (HomeItem hi : list) {
                 if (hi.kind == HomeItem.Kind.GAME && gameId.equals(hi.id)) {
                     hi.artworkBitmap = bmp;
+                    hi.artworkCenterCrop = pinned;
                 }
             }
         }

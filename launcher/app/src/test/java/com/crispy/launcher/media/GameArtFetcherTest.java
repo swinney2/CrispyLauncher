@@ -85,4 +85,47 @@ public class GameArtFetcherTest {
         assertNull(GameArtFetcher.snapshotUrlFor(null, "test.sfc"));
         assertNull(GameArtFetcher.snapshotUrlFor(ConsolePlatform.SNES, ""));
     }
+
+    @Test
+    public void autoCandidatesAndSignatureAreUnchangedByPickerOnlyLaunchBoxColumns() {
+        String legacyRow = "Super Mario World\t1990\tPlatform\tNintendo\tbg1.jpg,bg2.jpg,bg3.jpg,bg4.jpg\tbn1.jpg,bn2.jpg";
+        String expandedRow = legacyRow + "\tbg5.jpg,bg6.jpg,bg7.jpg,bg8.jpg\tbn3.jpg,bn4.jpg";
+
+        com.crispy.launcher.games.LaunchBoxIndex legacy = com.crispy.launcher.games.LaunchBoxIndex.parseRow(legacyRow);
+        com.crispy.launcher.games.LaunchBoxIndex expanded = com.crispy.launcher.games.LaunchBoxIndex.parseRow(expandedRow);
+
+        assertEquals(legacy.artUrls, expanded.artUrls);
+        assertEquals(legacy.artSignature, expanded.artSignature);
+        assertEquals(6, expanded.artUrls.size());
+        assertEquals(12, expanded.pickerArtUrls.size());
+
+        // Auto candidateUrlsFor never contains Libretro gameplay or title screens
+        GameEntry game = new GameEntry("smw-test", ConsolePlatform.SNES, "Super Mario World",
+                "Super Mario World (USA).sfc", null, 0);
+        List<String> auto = GameArtFetcher.candidateUrlsFor(game);
+        for (String u : auto) {
+            assertTrue(!u.contains("/Named_Snaps/"));
+            assertTrue(!u.contains("/Named_Titles/"));
+        }
+
+        // Picker includes Gameplay & Title screen in SCREENSHOTS group at the end
+        List<GameArtFetcher.ArtCandidate> picker = GameArtFetcher.pickerCandidatesFor(game, ArtworkSlot.CARD);
+        assertTrue(picker.size() >= 2);
+        GameArtFetcher.ArtCandidate secondLast = picker.get(picker.size() - 2);
+        GameArtFetcher.ArtCandidate last = picker.get(picker.size() - 1);
+        assertEquals(GameArtFetcher.ArtSource.SCREENSHOTS, secondLast.source);
+        assertEquals(GameArtFetcher.ArtSource.SCREENSHOTS, last.source);
+        assertTrue(secondLast.uri.contains("/Named_Snaps/"));
+        assertTrue(last.uri.contains("/Named_Titles/"));
+    }
+
+    @Test
+    public void buildsTitleScreenUrlsForPickerOnly() {
+        List<String> titles = GameArtFetcher.titleScreenCandidateUrlsFor(
+                ConsolePlatform.SNES, "Super Mario World (USA).sfc");
+        assertTrue(!titles.isEmpty());
+        for (String url : titles) {
+            assertTrue(url.contains("/Named_Titles/"));
+        }
+    }
 }

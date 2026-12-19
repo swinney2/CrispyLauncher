@@ -35,6 +35,7 @@ import com.crispy.launcher.media.ArtPreloader;
 import com.crispy.launcher.media.ArtworkSlot;
 import com.crispy.launcher.media.BackdropOverlayView;
 import com.crispy.launcher.media.BackdropParams;
+import com.crispy.launcher.media.SteamGridDbKeyStore;
 import com.crispy.launcher.media.GameArtFetcher;
 import com.crispy.launcher.media.ImageArtCache;
 import com.crispy.launcher.settings.SettingsPrefsStore;
@@ -108,6 +109,7 @@ public final class ConsoleLibraryActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        SteamGridDbKeyStore.importPendingKeyIfPresent(this);
         setContentView(R.layout.activity_console_library);
 
         String platformId = getIntent().getStringExtra(EXTRA_PLATFORM_ID);
@@ -640,10 +642,14 @@ public final class ConsoleLibraryActivity extends Activity {
     }
 
     private void setItemBitmap(String gameId, android.graphics.Bitmap bmp) {
+        GameEntry g = findDisplayedGameById(gameId);
+        boolean pinned = g != null && GameArtFetcher.isPinnedCardKey(
+                GameArtFetcher.cacheKeyFor(this, g, ArtworkSlot.CARD));
         List<HomeItem> snap = carousel.getItemsSnapshot();
         for (HomeItem hi : snap) {
             if (gameId.equals(hi.id)) {
                 hi.artworkBitmap = bmp;
+                hi.artworkCenterCrop = pinned;
                 carousel.notifyArtworkUpdated();
                 break;
             }

@@ -29,6 +29,8 @@ public final class HomeItem {
     public Bitmap artworkBitmap;
     /** True for 4:3 / handheld game snaps (fit inside dark matte aperture); false for 16:9 posters (center-crop). */
     public final boolean artworkFitCenter;
+    /** True when the card art is explicitly pinned so wide banners render center-cropped to match the picker. */
+    public boolean artworkCenterCrop;
     /** Verified playback progress (0..1), or -1f when unavailable (never faked). */
     public final float progressFraction;
     public final String intentUri;

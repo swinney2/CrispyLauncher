@@ -7,6 +7,7 @@ import android.os.Bundle;
 import android.view.KeyEvent;
 
 import com.crispy.launcher.home.CrispyHomeController;
+import com.crispy.launcher.media.SteamGridDbKeyStore;
 
 /**
  * CrispyLauncher Home entry point.
@@ -30,12 +31,14 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        SteamGridDbKeyStore.importPendingKeyIfPresent(this);
         homeController = new CrispyHomeController(this);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        SteamGridDbKeyStore.importPendingKeyIfPresent(this);
         if (homeController != null) {
             homeController.onResume();
         }

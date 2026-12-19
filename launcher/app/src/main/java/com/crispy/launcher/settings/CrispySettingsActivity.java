@@ -1,15 +1,19 @@
 package com.crispy.launcher.settings;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Color;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.text.InputType;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -21,6 +25,7 @@ import com.crispy.launcher.apps.AppPrefsStore;
 import com.crispy.launcher.home.CrispyGlassSurface;
 import com.crispy.launcher.home.HomeRow;
 import com.crispy.launcher.media.BackdropLook;
+import com.crispy.launcher.media.SteamGridDbKeyStore;
 import com.gathin.tvhome.R;
 
 import java.text.SimpleDateFormat;
@@ -77,6 +82,7 @@ public final class CrispySettingsActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        SteamGridDbKeyStore.importPendingKeyIfPresent(this);
         dp = getResources().getDisplayMetrics().density;
         interRegular = getResources().getFont(R.font.inter_regular);
         interBold = getResources().getFont(R.font.inter_bold);
@@ -377,6 +383,64 @@ public final class CrispySettingsActivity extends Activity {
             startActivity(preview);
             finish();
         });
+
+        String sgdbDisplay = SteamGridDbKeyStore.hasKey(this)
+                ? SteamGridDbKeyStore.maskedKey(this)
+                : "Not set";
+        int sgdbIdx = statusIdx + 2;
+        addToggleOrActionRow("SteamGridDB API key", sgdbDisplay, true,
+                () -> showSteamGridDbKeyDialog(sgdbIdx));
+    }
+
+    private void showSteamGridDbKeyDialog(int restoreFocusIndex) {
+        boolean hasExisting = SteamGridDbKeyStore.hasKey(this);
+        LinearLayout container = new LinearLayout(this);
+        container.setOrientation(LinearLayout.VERTICAL);
+        int pad = Math.round(20f * dp);
+        container.setPadding(pad, Math.round(12f * dp), pad, Math.round(4f * dp));
+
+        TextView msg = new TextView(this);
+        msg.setText(hasExisting
+                ? "Current key: " + SteamGridDbKeyStore.maskedKey(this)
+                        + "\nEnter a new SteamGridDB API key to replace it, or choose Remove."
+                : "Enter a SteamGridDB API key to enable extra artwork choices in the Artwork Picker.");
+        msg.setTextAppearance(R.style.TextAppearance_Crispy_Caption);
+        msg.setTextColor(colorSecondary);
+        container.addView(msg);
+
+        EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        input.setHint("Enter new API key");
+        input.setTextColor(Color.WHITE);
+        input.setHintTextColor(colorMuted);
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        ilp.topMargin = Math.round(12f * dp);
+        container.addView(input, ilp);
+
+        AlertDialog.Builder builder = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("SteamGridDB API key")
+                .setView(container)
+                .setPositiveButton("Save", (d, w) -> {
+                    String entered = input.getText() == null ? "" : input.getText().toString().trim();
+                    if (!entered.isEmpty()) {
+                        SteamGridDbKeyStore.setKey(this, entered);
+                        Toast.makeText(this, "SteamGridDB API key saved", Toast.LENGTH_SHORT).show();
+                    }
+                    selectSection(Section.APPEARANCE, restoreFocusIndex);
+                })
+                .setNegativeButton("Cancel", (d, w) -> selectSection(Section.APPEARANCE, restoreFocusIndex))
+                .setOnCancelListener(d -> selectSection(Section.APPEARANCE, restoreFocusIndex));
+
+        if (hasExisting) {
+            builder.setNeutralButton("Remove", (d, w) -> {
+                SteamGridDbKeyStore.clearKey(this);
+                Toast.makeText(this, "SteamGridDB API key removed", Toast.LENGTH_SHORT).show();
+                selectSection(Section.APPEARANCE, restoreFocusIndex);
+            });
+        }
+        builder.show();
     }
 
     // ---- Section 2: Home screen row order & visibility (Screen 11) -------------------------------
