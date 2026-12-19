@@ -70,6 +70,7 @@ public final class CrossfadeBackdropHelper {
     }
 
     public void cancel() {
+        pendingKey = "";
         if (pendingDebounce != null) {
             handler.removeCallbacks(pendingDebounce);
             pendingDebounce = null;

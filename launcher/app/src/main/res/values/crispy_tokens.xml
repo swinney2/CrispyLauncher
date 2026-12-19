@@ -5,8 +5,8 @@
 <resources>
     <!-- Palette: near-black base, matte charcoal surfaces, crisp white focus -->
     <color name="crispy_color_bg">#FF0A0A0C</color>
-    <color name="crispy_color_surface">#FF16171A</color>
-    <color name="crispy_color_surface_elevated">#FF1E2024</color>
+    <color name="crispy_color_surface">#FF20252A</color>
+    <color name="crispy_color_surface_elevated">#FF292E33</color>
     <color name="crispy_color_surface_subtle">#FF26282E</color>
     <color name="crispy_color_scrim_backdrop">#B80A0A0C</color>
     <color name="crispy_color_scrim_modal">#CC000000</color>
@@ -53,10 +53,10 @@
     <dimen name="crispy_icon_menu_size">20dp</dimen>
 
     <!-- Typography scale (Inter Regular & Inter Bold only) -->
-    <dimen name="crispy_text_hero_title">36sp</dimen>
-    <dimen name="crispy_text_hero_subtitle">15sp</dimen>
-    <dimen name="crispy_text_row_switcher">15sp</dimen>
-    <dimen name="crispy_text_card_label">14sp</dimen>
+    <dimen name="crispy_text_hero_title">40sp</dimen>
+    <dimen name="crispy_text_hero_subtitle">16sp</dimen>
+    <dimen name="crispy_text_row_switcher">16sp</dimen>
+    <dimen name="crispy_text_card_label">15sp</dimen>
     <dimen name="crispy_text_header">15sp</dimen>
     <dimen name="crispy_text_section_title">20sp</dimen>
     <dimen name="crispy_text_body">15sp</dimen>

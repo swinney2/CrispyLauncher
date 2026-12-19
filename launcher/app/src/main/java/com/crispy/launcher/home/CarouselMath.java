@@ -17,8 +17,8 @@ public final class CarouselMath {
 
     /** Symmetrical brightness/alpha factors by distance from center (0, 1, 2, 3+). */
     public static final float ALPHA_CENTER = 1.00f;
-    public static final float ALPHA_NEAR = 0.78f;
-    public static final float ALPHA_FAR = 0.54f;
+    public static final float ALPHA_NEAR = 0.90f;
+    public static final float ALPHA_FAR = 0.79f;
     public static final float ALPHA_OUT = 0.00f;
 
     private CarouselMath() {}

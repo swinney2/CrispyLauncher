@@ -23,18 +23,19 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Dependency-free async artwork loader & cache:
  * - 24 MiB ARGB_8888 in-memory LruCache (smooth gradients, zero 565 banding)
+ * - Separate 6 MiB picker thumbnail cache + 2-thread probe executor (never evicts carousel art)
  * - Bounded 48 MiB disk cache in cacheDir/art_v2/ (downsampled card-sized JPEG)
- * - Multi-candidate fallback loading (local sidecar -> GitHub raw Snaps -> Boxarts)
+ * - Disk-streamed community image downloads (never buffers 8 MiB responses in heap)
+ * - Multi-candidate fallback loading with slot-aware ratio filtering and pin brightness bypass
  * - Persistent negative-miss cache ONLY when all candidates confirm HTTP 404/410
  * - Coalesces concurrent waiters for the same key
  */
@@ -44,11 +45,18 @@ public final class ImageArtCache {
         void onLoaded(String key, Bitmap bitmap);
     }
 
+    public interface PickerProbeCallback {
+        void onResult(String uri, Bitmap thumbnailOrNull, int width, int height, boolean valid);
+    }
+
     private static final String TAG = "Crispy.ArtCache";
-    private static final int MAX_DIM_PX = 480;
+    private static final int MAX_DIM_PX = 768;
+    private static final int MAX_COMMUNITY_WIDTH_PX = 1280;
+    private static final int MAX_PICKER_THUMB_WIDTH_PX = 480;
+    private static final long MAX_DOWNLOAD_BYTES = 8L * 1024L * 1024L;
     private static final long MAX_DISK_BYTES = 48L * 1024L * 1024L;
     private static final String PREFS_MISSES = "crispy_art_misses_v2";
-    private static final String KEY_MISS_SET = "confirmed_404_keys";
+    private static final long MISS_TTL_MS = 7L * 24 * 60 * 60 * 1000;
 
     private static final ExecutorService FOREGROUND_EXEC = Executors.newFixedThreadPool(3, r -> {
         Thread t = new Thread(() -> {
@@ -66,11 +74,25 @@ public final class ImageArtCache {
         return t;
     });
 
+    private static final ExecutorService PICKER_EXEC = Executors.newFixedThreadPool(2, r -> {
+        Thread t = new Thread(() -> {
+            Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND);
+            r.run();
+        }, "CrispyArtPicker");
+        return t;
+    });
+
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final Map<String, List<Callback>> PENDING = new HashMap<>();
-    private static Set<String> confirmedMisses;
 
     private static final LruCache<String, Bitmap> CACHE = new LruCache<String, Bitmap>(24 * 1024) {
+        @Override
+        protected int sizeOf(String key, Bitmap value) {
+            return Math.max(1, value.getByteCount() / 1024);
+        }
+    };
+
+    private static final LruCache<String, Bitmap> PICKER_THUMB_CACHE = new LruCache<String, Bitmap>(6 * 1024) {
         @Override
         protected int sizeOf(String key, Bitmap value) {
             return Math.max(1, value.getByteCount() / 1024);
@@ -132,6 +154,12 @@ public final class ImageArtCache {
         }
         if (!shouldStart) return;
 
+        final boolean isPinCard = cacheKey.startsWith(GameArtFetcher.PIN_CARD_PREFIX);
+        final boolean isPinBackdrop = cacheKey.startsWith(GameArtFetcher.PIN_BACKDROP_PREFIX);
+        final boolean isAutoGame = cacheKey.startsWith(GameArtFetcher.GAME_KEY);
+        final ArtworkSlot pinSlot = isPinCard ? ArtworkSlot.CARD
+                : (isPinBackdrop ? ArtworkSlot.BACKDROP : null);
+
         ExecutorService exec = lowPriority ? PRELOAD_EXEC : FOREGROUND_EXEC;
         exec.execute(() -> {
             Bitmap decoded = null;
@@ -147,10 +175,26 @@ public final class ImageArtCache {
                     }
                 }
                 if (decoded == null) {
-                    for (String uri : candidateUris) {
+                    for (int i = 0; i < candidateUris.size(); i++) {
+                        String uri = candidateUris.get(i);
                         if (uri == null || uri.isEmpty()) continue;
+                        boolean isExplicitPin = (pinSlot != null && i == 0);
+                        ArtworkSlot manualSlot = isExplicitPin ? pinSlot : null;
+                        boolean validateGameArt = (isAutoGame || pinSlot != null) && !uri.contains("/Named_Snaps/");
                         try {
-                            decoded = fetchAndDecode(appCtx, uri);
+                            decoded = fetchAndDecode(appCtx, uri, manualSlot, validateGameArt);
+                            if (decoded != null && validateGameArt) {
+                                boolean ratioOk = isExplicitPin
+                                        ? GameArtFetcher.fitsManualSlot(pinSlot, decoded.getWidth(), decoded.getHeight())
+                                        : GameArtFetcher.fitsLandscape(decoded.getWidth(), decoded.getHeight());
+                                boolean brightnessOk = isExplicitPin
+                                        || !uri.startsWith("https://")
+                                        || !brightPoster(decoded);
+                                if (!ratioOk || !brightnessOk) {
+                                    decoded.recycle();
+                                    decoded = null;
+                                }
+                            }
                             if (decoded != null) {
                                 if (diskFile != null) writeDiskCache(diskFile, decoded);
                                 break;
@@ -162,7 +206,7 @@ public final class ImageArtCache {
                             Log.w(TAG, "Transient art error for " + uri + ": " + e.getMessage());
                         }
                     }
-                    // Only record permanent miss if every candidate returned 404/410 and zero transient errors occurred
+                    // Only record temporary miss if every candidate returned 404/410 and zero transient errors occurred
                     if (decoded == null && !sawTransientError && confirmed404Count > 0) {
                         recordConfirmedMiss(appCtx, cacheKey);
                     }
@@ -178,7 +222,7 @@ public final class ImageArtCache {
             synchronized (PENDING) {
                 waiters = PENDING.remove(cacheKey);
             }
-            if (decoded != null && waiters != null && !waiters.isEmpty()) {
+            if (waiters != null && !waiters.isEmpty()) {
                 Bitmap result = decoded;
                 MAIN.post(() -> {
                     for (Callback cb : waiters) {
@@ -189,13 +233,151 @@ public final class ImageArtCache {
         });
     }
 
+    /**
+     * Probes a single candidate for the Artwork Picker on a dedicated 2-thread executor.
+     * Streams capped responses to disk (never heap), caches probed dimensions, validates
+     * against slot's manual aspect band, and decodes <=480px thumbnails into a separate 6 MiB cache.
+     */
+    public static void probePickerCandidate(
+            Context context,
+            String uri,
+            ArtworkSlot slot,
+            AtomicBoolean cancelled,
+            PickerProbeCallback callback
+    ) {
+        if (context == null || uri == null || uri.isEmpty() || slot == null || callback == null) {
+            return;
+        }
+        Context appCtx = context.getApplicationContext();
+        String thumbKey = uri + "@" + slot.key;
+        Bitmap cachedThumb = PICKER_THUMB_CACHE.get(thumbKey);
+        if (cachedThumb != null && !cachedThumb.isRecycled()) {
+            int[] dims = ArtworkOverridesStore.getCachedDims(appCtx, uri);
+            int w = dims != null && dims[0] > 0 ? dims[0] : cachedThumb.getWidth();
+            int h = dims != null && dims[1] > 0 ? dims[1] : cachedThumb.getHeight();
+            if (cancelled == null || !cancelled.get()) {
+                MAIN.post(() -> {
+                    if (cancelled == null || !cancelled.get()) {
+                        callback.onResult(uri, cachedThumb, w, h, true);
+                    }
+                });
+            }
+            return;
+        }
+
+        PICKER_EXEC.execute(() -> {
+            if (cancelled != null && cancelled.get()) return;
+
+            int[] cachedDims = ArtworkOverridesStore.getCachedDims(appCtx, uri);
+            if (cachedDims != null) {
+                if (cachedDims[0] == 0 && cachedDims[1] == 0) {
+                    postProbeResult(cancelled, callback, uri, null, 0, 0, false);
+                    return;
+                }
+                if (!slot.fitsManual(cachedDims[0], cachedDims[1])) {
+                    postProbeResult(cancelled, callback, uri, null, cachedDims[0], cachedDims[1], false);
+                    return;
+                }
+            }
+
+            File tmpFile = null;
+            boolean ownsTmpFile = false;
+            try {
+                File sourceFile;
+                if (uri.startsWith("file://")) {
+                    sourceFile = new File(uri.substring("file://".length()));
+                    if (!sourceFile.isFile()) {
+                        postProbeResult(cancelled, callback, uri, null, 0, 0, false);
+                        return;
+                    }
+                } else if (uri.startsWith("http://") || uri.startsWith("https://")) {
+                    tmpFile = createTempArtFile(appCtx, "probe_");
+                    ownsTmpFile = true;
+                    boolean ok = streamHttpToFile(uri, tmpFile, cancelled);
+                    if (!ok) {
+                        if (cancelled == null || !cancelled.get()) {
+                            postProbeResult(cancelled, callback, uri, null, 0, 0, false);
+                        }
+                        return;
+                    }
+                    sourceFile = tmpFile;
+                } else {
+                    postProbeResult(cancelled, callback, uri, null, 0, 0, false);
+                    return;
+                }
+
+                if (cancelled != null && cancelled.get()) return;
+
+                BitmapFactory.Options bounds = new BitmapFactory.Options();
+                bounds.inJustDecodeBounds = true;
+                BitmapFactory.decodeFile(sourceFile.getAbsolutePath(), bounds);
+                int w = bounds.outWidth;
+                int h = bounds.outHeight;
+                if (w <= 0 || h <= 0) {
+                    postProbeResult(cancelled, callback, uri, null, 0, 0, false);
+                    return;
+                }
+                ArtworkOverridesStore.putCachedDims(appCtx, uri, w, h);
+
+                if (!slot.fitsManual(w, h)) {
+                    postProbeResult(cancelled, callback, uri, null, w, h, false);
+                    return;
+                }
+
+                BitmapFactory.Options decodeOpts = new BitmapFactory.Options();
+                decodeOpts.inPreferredConfig = Bitmap.Config.ARGB_8888;
+                decodeOpts.inSampleSize = computeSampleSize(w, MAX_PICKER_THUMB_WIDTH_PX);
+                Bitmap raw = BitmapFactory.decodeFile(sourceFile.getAbsolutePath(), decodeOpts);
+                if (raw == null) {
+                    postProbeResult(cancelled, callback, uri, null, w, h, false);
+                    return;
+                }
+                Bitmap thumb = scaleDownIfWider(raw, MAX_PICKER_THUMB_WIDTH_PX);
+                PICKER_THUMB_CACHE.put(thumbKey, thumb);
+                postProbeResult(cancelled, callback, uri, thumb, w, h, true);
+            } catch (ConfirmedMissException miss) {
+                ArtworkOverridesStore.putCachedDims(appCtx, uri, 0, 0);
+                postProbeResult(cancelled, callback, uri, null, 0, 0, false);
+            } catch (Exception e) {
+                Log.w(TAG, "Picker probe error for " + uri + ": " + e.getMessage());
+                postProbeResult(cancelled, callback, uri, null, 0, 0, false);
+            } finally {
+                if (ownsTmpFile && tmpFile != null && tmpFile.exists()) {
+                    tmpFile.delete();
+                }
+            }
+        });
+    }
+
+    private static void postProbeResult(
+            AtomicBoolean cancelled,
+            PickerProbeCallback callback,
+            String uri,
+            Bitmap thumb,
+            int w,
+            int h,
+            boolean valid
+    ) {
+        if (cancelled != null && cancelled.get()) return;
+        MAIN.post(() -> {
+            if (cancelled == null || !cancelled.get()) {
+                callback.onResult(uri, thumb, w, h, valid);
+            }
+        });
+    }
+
     private static final class ConfirmedMissException extends Exception {
         ConfirmedMissException(int code) {
             super("HTTP " + code);
         }
     }
 
-    private static Bitmap fetchAndDecode(Context context, String uriString) throws Exception {
+    private static Bitmap fetchAndDecode(
+            Context context,
+            String uriString,
+            ArtworkSlot manualSlotOrNull,
+            boolean validateGameArt
+    ) throws Exception {
         if (uriString.startsWith("file://")) {
             File f = new File(uriString.substring("file://".length()));
             if (!f.isFile()) return null;
@@ -204,6 +386,15 @@ public final class ImageArtCache {
             }
         }
         if (uriString.startsWith("http://") || uriString.startsWith("https://")) {
+            if (uriString.startsWith("https://images.launchbox-app.com/")) {
+                File tmpFile = createTempArtFile(context, "lb_");
+                try {
+                    if (!streamHttpToFile(uriString, tmpFile, null)) return null;
+                    return decodeCommunityFile(tmpFile, MAX_COMMUNITY_WIDTH_PX, manualSlotOrNull, validateGameArt);
+                } finally {
+                    if (tmpFile.exists()) tmpFile.delete();
+                }
+            }
             HttpURLConnection conn = (HttpURLConnection) new URL(uriString).openConnection();
             conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) CrispyLauncher/1.0");
             conn.setConnectTimeout(5000);
@@ -229,6 +420,111 @@ public final class ImageArtCache {
             if (is == null) return null;
             return decodeDownsampled(is);
         }
+    }
+
+    private static File createTempArtFile(Context context, String prefix) throws java.io.IOException {
+        File dir = new File(context.getCacheDir(), "art_tmp");
+        if (!dir.exists() && !dir.mkdirs()) {
+            throw new java.io.IOException("Cannot create temp art dir");
+        }
+        return File.createTempFile(prefix, ".tmp", dir);
+    }
+
+    private static boolean streamHttpToFile(String uriString, File dest, AtomicBoolean cancelled) throws Exception {
+        HttpURLConnection conn = (HttpURLConnection) new URL(uriString).openConnection();
+        conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) CrispyLauncher/1.0");
+        conn.setConnectTimeout(5000);
+        conn.setReadTimeout(7000);
+        conn.setInstanceFollowRedirects(true);
+        try {
+            int code = conn.getResponseCode();
+            if (code == HttpURLConnection.HTTP_NOT_FOUND || code == HttpURLConnection.HTTP_GONE) {
+                throw new ConfirmedMissException(code);
+            }
+            if (code < 200 || code >= 300) {
+                throw new java.io.IOException("HTTP " + code);
+            }
+            long total = 0L;
+            byte[] buf = new byte[16384];
+            try (InputStream is = conn.getInputStream();
+                 FileOutputStream fos = new FileOutputStream(dest)) {
+                int n;
+                while ((n = is.read(buf)) != -1) {
+                    if (cancelled != null && cancelled.get()) return false;
+                    total += n;
+                    if (total > MAX_DOWNLOAD_BYTES) return false;
+                    fos.write(buf, 0, n);
+                }
+                fos.flush();
+            }
+            return total > 0L;
+        } finally {
+            conn.disconnect();
+        }
+    }
+
+    private static Bitmap decodeCommunityFile(
+            File file,
+            int maxTargetWidth,
+            ArtworkSlot manualSlotOrNull,
+            boolean validateGameArt
+    ) {
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inJustDecodeBounds = true;
+        BitmapFactory.decodeFile(file.getAbsolutePath(), options);
+        int w = options.outWidth;
+        int h = options.outHeight;
+        if (w <= 0 || h <= 0) return null;
+        if (validateGameArt) {
+            boolean ratioOk = manualSlotOrNull != null
+                    ? GameArtFetcher.fitsManualSlot(manualSlotOrNull, w, h)
+                    : GameArtFetcher.fitsLandscape(w, h);
+            if (!ratioOk) return null;
+        }
+        options.inJustDecodeBounds = false;
+        options.inPreferredConfig = Bitmap.Config.ARGB_8888;
+        options.inSampleSize = computeSampleSize(w, maxTargetWidth);
+        return BitmapFactory.decodeFile(file.getAbsolutePath(), options);
+    }
+
+    private static int computeSampleSize(int sourceWidth, int maxTargetWidth) {
+        int sample = 1;
+        while (sourceWidth / sample > maxTargetWidth) {
+            sample *= 2;
+        }
+        return sample;
+    }
+
+    private static Bitmap scaleDownIfWider(Bitmap raw, int maxTargetWidth) {
+        int w = raw.getWidth();
+        int h = raw.getHeight();
+        if (w <= maxTargetWidth || w <= 0 || h <= 0) return raw;
+        float scale = (float) maxTargetWidth / w;
+        Bitmap scaled = Bitmap.createScaledBitmap(
+                raw,
+                Math.max(1, Math.round(w * scale)),
+                Math.max(1, Math.round(h * scale)),
+                true
+        );
+        if (scaled != raw) raw.recycle();
+        return scaled;
+    }
+
+    // Sample before writing to either cache. This runs on the existing artwork worker.
+    private static boolean brightPoster(Bitmap image) {
+        int highlights = 0;
+        long sum = 0;
+        for (int y = 0; y < 18; y++) {
+            for (int x = 0; x < 32; x++) {
+                int rgb = image.getPixel((2 * x + 1) * image.getWidth() / 64,
+                        (2 * y + 1) * image.getHeight() / 36);
+                int luma = (54 * ((rgb >> 16) & 255) + 183 * ((rgb >> 8) & 255)
+                        + 19 * (rgb & 255)) >> 8;
+                sum += luma;
+                if (luma > 210) highlights++;
+            }
+        }
+        return GameArtFetcher.tooBright(sum, highlights, 32 * 18);
     }
 
     private static Bitmap decodeDiskFile(File file) {
@@ -293,23 +589,18 @@ public final class ImageArtCache {
         }
     }
 
-    private static synchronized boolean isConfirmedMiss(Context context, String key) {
-        if (confirmedMisses == null) {
-            SharedPreferences prefs = context.getSharedPreferences(PREFS_MISSES, Context.MODE_PRIVATE);
-            Set<String> saved = prefs.getStringSet(KEY_MISS_SET, Collections.emptySet());
-            confirmedMisses = new HashSet<>(saved);
-        }
-        return confirmedMisses.contains(key);
+    private static boolean isConfirmedMiss(Context context, String key) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_MISSES, Context.MODE_PRIVATE);
+        String id = sha256Hex(key);
+        long until = prefs.getLong(id, 0L);
+        if (until > System.currentTimeMillis()) return true;
+        if (until != 0L) prefs.edit().remove(id).apply();
+        return false;
     }
 
-    private static synchronized void recordConfirmedMiss(Context context, String key) {
-        if (confirmedMisses == null) {
-            isConfirmedMiss(context, key);
-        }
-        if (confirmedMisses.add(key)) {
-            SharedPreferences prefs = context.getSharedPreferences(PREFS_MISSES, Context.MODE_PRIVATE);
-            prefs.edit().putStringSet(KEY_MISS_SET, new HashSet<>(confirmedMisses)).apply();
-        }
+    private static void recordConfirmedMiss(Context context, String key) {
+        context.getSharedPreferences(PREFS_MISSES, Context.MODE_PRIVATE).edit()
+                .putLong(sha256Hex(key), System.currentTimeMillis() + MISS_TTL_MS).apply();
     }
 
     private static String sha256Hex(String input) {

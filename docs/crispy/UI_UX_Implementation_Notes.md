@@ -2,6 +2,20 @@
 
 **Status:** 17 existing PNG references. Put this document in the CrispyLauncher project root, next to the images folder. It uses relative image paths and works offline; click a screenshot to view it at full size. The updated frosted-glass instructions take precedence over the original matte screenshots.
 
+## Current review
+
+[Visual upgrade plan](CrispyLauncher_Visual_Overhaul_Plan.md) maps captures to goal IDs. Compare Games, Library and Details under matched preferences before changing defaults. Use separate sharp card art and aspect-preserving blurred backgrounds. Keep results visible while typing and test every overlay with Back. Use American English in shipped labels, including Favorites.
+
+Use individual emulators per console. SNES uses Snes9x EX+, GBA uses GBA.emu, GB and GBC use GBC.emu, NES uses NES.emu, N64 uses M64Plus FZ and PSX uses DuckStation where installed. The existing LemuroidLauncher class tries standalone emulators first and retains an optional Lemuroid fallback. Verify installed handlers on the TV. Legacy emulator imagery does not define required apps.
+
+## SNES library preferences
+
+Keep the review TV on frosted glass On, 65% surface opacity, High blur and 25% brightness. In the SNES library, Hide hacks excludes identified Super Mario World hacks from All, Favorites, Recent and the A–Z index. Show hacks reverses the filter. Preserve the selection by game ID when possible. Keep scans, files, favorite flags and play history untouched. Unknown titles remain visible unless identified as hacks.
+
+## All console libraries
+
+Keep # and A–Z in fixed slots below the header, including in Recent and empty views. Unavailable entries are dim and skipped by the D-pad. Brighten the active letter without moving other letters. Preserve the selected item after metadata arrives. Use year, genre and synopsis only when matched. Accept landscape community fan art after the same fit and dark-mode checks as publisher art. Do not include packaging.
+
 ## Global rules
 
 - One bottom carousel only on Home, with five visible cards and a centered focused item; the row switcher is text-only and sits immediately above it.
@@ -9,7 +23,7 @@
 - Near-black base, toggleable frosted-glass surfaces (default On), matte charcoal fallback (Off), rounded corners, thin white outlines, and a deeply blurred/darkened backdrop sourced from the selected item. Do not bake mockup imagery into the UI.
 - Only one focus target is active at any moment. True focus is not the same as selected row/filter state. Modal windows trap focus and restore it on dismissal; remote Back must be predictable. No mouse/touch dependency on TV.
 - Treat sample titles, counts, timings, networks and artwork as placeholders. Gate platform integration on actual supported hooks, account permissions and device capabilities. Never imply working voice search, deep linking, or emulator resume until verified.
-- Use stable item IDs and type-specific metadata, image caches and fallbacks. Use real episode/movie artwork where available and appropriate licensed game artwork; the generated imagery is composition reference only.
+- Use stable item IDs and type-specific metadata, image caches and fallbacks. Use real episode/movie artwork where available and appropriate licensed game artwork; generated imagery is for temporary design previews only. Exclude it from release assets and production caches. Never use box art. Prefer promotional landscapes and posters that fit 16:9 without stretching or cutting off titles. Use gameplay captures as fallback. Favor dark scenes. Skip downloaded promotional images with an average luma above 155/255 or more than 20% of samples above 210/255. Darken corners and the rail behind white text while keeping artwork opaque.
 - On phone/tablet adapt panes to available width, use touch/native keyboard, and retain the same hierarchy. Android TV remains the primary experience.
 
 
@@ -39,7 +53,7 @@ The local filenames match the downloaded project images. Library links are suppl
 
 ### 01 — Home — Apps
 
-[Nuvio Apps Row Launcher.png](https://chatgpt.com/library?file_id=libfile_fde3_f-f3acba43ee8481919cc9dd9c885394fd_725b7caf59648191af5f586569b4d2d0&account_id=personal)
+[Nuvio Apps Row Launcher.png](images/Nuvio%20Apps%20Row%20Launcher.png)
 
 **Visual:** Nuvio focused with a quiet subtitle, one tapered carousel, and subtle top status actions.
 
@@ -47,7 +61,7 @@ The local filenames match the downloaded project images. Library links are suppl
 
 ### 02 — Home — Games
 
-[Super Nintendo Games Launcher.png](https://chatgpt.com/library?file_id=libfile_fde3_f-035399510340819180a82e4dd2ebb267_725b7caf59648191af5f586569b4d2d0&account_id=personal)
+[Super Nintendo Games Launcher.png](images/Super%20Nintendo%20Games%20Launcher.png)
 
 **Visual:** Console categories in the same single-row dock, using controller silhouettes on charcoal tiles.
 
@@ -55,7 +69,7 @@ The local filenames match the downloaded project images. Library links are suppl
 
 ### 03 — Home — Continue Watching
 
-[Premium cinematic TV launcher mockup.png](https://chatgpt.com/library?file_id=libfile_fde3_f-0528b931ca8c8191aa6a5c8c2f67466d_725b7caf59648191af5f586569b4d2d0&account_id=personal)
+[Premium cinematic TV launcher mockup.png](images/Premium%20cinematic%20TV%20launcher%20mockup.png)
 
 **Visual:** Episode and movie landscape thumbnails replace generic symbols; progress bars show where playback stopped.
 
@@ -63,7 +77,7 @@ The local filenames match the downloaded project images. Library links are suppl
 
 ### 04 — Home — Continue Playing
 
-[Retro game launcher with Super Metroid.png](https://chatgpt.com/library?file_id=libfile_fde3_f-e76e9e3faf20819190edf46cd32d287e_725b7caf59648191af5f586569b4d2d0&account_id=personal)
+[Retro game launcher with Super Metroid.png](images/Retro%20game%20launcher%20with%20Super%20Metroid.png)
 
 **Visual:** Recently played games show landscape game artwork and last-played metadata.
 
@@ -71,7 +85,7 @@ The local filenames match the downloaded project images. Library links are suppl
 
 ### 05 — Home — Favourites
 
-[A Link to the Past Favorites Screen.png](https://chatgpt.com/library?file_id=libfile_fde3_f-6c84a6086f4081918ec72cc8f2cb22ef_725b7caf59648191af5f586569b4d2d0&account_id=personal)
+[A Link to the Past Favorites Screen.png](images/A%20Link%20to%20the%20Past%20Favorites%20Screen.png)
 
 **Visual:** Mixed media, apps and games share the same carousel.
 
@@ -79,7 +93,7 @@ The local filenames match the downloaded project images. Library links are suppl
 
 ### 06 — Super Nintendo library
 
-[Super Nintendo library selection screen.png](https://chatgpt.com/library?file_id=libfile_fde3_f-cafdcaf48a288191b81292f288ed4e36_725b7caf59648191af5f586569b4d2d0&account_id=personal)
+[Super Nintendo library selection screen.png](images/Super%20Nintendo%20library%20selection%20screen.png)
 
 **Visual:** Dedicated platform header, filter tabs, one game carousel and vertical A–Z index.
 
@@ -87,7 +101,7 @@ The local filenames match the downloaded project images. Library links are suppl
 
 ### 07 — Settings — Appearance
 
-[Minimal Android TV Appearance Settings.png](https://chatgpt.com/library?file_id=libfile_fde3_f-3178bd8c27cc8191addf4f72b7a70980_725b7caf59648191af5f586569b4d2d0&account_id=personal)
+[Minimal Android TV Appearance Settings.png](images/Minimal%20Android%20TV%20Appearance%20Settings.png)
 
 **Visual:** Two-pane settings layout with section navigation and aligned values.
 
@@ -95,7 +109,7 @@ The local filenames match the downloaded project images. Library links are suppl
 
 ### 08 — Universal Search
 
-[Metroid Search Results on Android TV.png](https://chatgpt.com/library?file_id=libfile_fde3_f-6ef19cce207c8191b01c622df741352c_725b7caf59648191af5f586569b4d2d0&account_id=personal)
+[Metroid Search Results on Android TV.png](images/Metroid%20Search%20Results%20on%20Android%20TV.png)
 
 **Visual:** Two-pane TV text entry and searchable list of matching content.
 
@@ -103,7 +117,7 @@ The local filenames match the downloaded project images. Library links are suppl
 
 ### 09 — Game details
 
-[Super Metroid game details screen.png](https://chatgpt.com/library?file_id=libfile_fde3_f-2448922639588191b907d2713a2aa511_725b7caf59648191af5f586569b4d2d0&account_id=personal)
+[Super Metroid game details screen.png](images/Super%20Metroid%20game%20details%20screen.png)
 
 **Visual:** Game artwork, metadata and three actionable controls.
 
@@ -111,7 +125,7 @@ The local filenames match the downloaded project images. Library links are suppl
 
 ### 10 — Game context menu
 
-[Super Metroid menu over single-row launcher.png](https://chatgpt.com/library?file_id=libfile_fde3_f-fc2c916b04b88191a507efccd3224e72_725b7caf59648191af5f586569b4d2d0&account_id=personal)
+[Super Metroid menu over single-row launcher.png](images/Super%20Metroid%20menu%20over%20single-row%20launcher.png)
 
 **Visual:** Long-press menu over the existing single-row launcher.
 
@@ -119,7 +133,7 @@ The local filenames match the downloaded project images. Library links are suppl
 
 ### 11 — Settings — Home row order
 
-[Home Screen Row Order Settings.png](https://chatgpt.com/library?file_id=libfile_fde3_f-0b00ff4c38c08191b5924c11c6a2a4e0_725b7caf59648191af5f586569b4d2d0&account_id=personal)
+[Home Screen Row Order Settings.png](images/Home%20Screen%20Row%20Order%20Settings.png)
 
 **Visual:** Enable, disable and reorder exactly five home rows.
 
@@ -127,15 +141,15 @@ The local filenames match the downloaded project images. Library links are suppl
 
 ### 12 — App context menu
 
-[Nuvio Android TV Context Menu.png](https://chatgpt.com/library?file_id=libfile_fde3_f-2306bc011d848191b2f94aaf14fd02f5_725b7caf59648191af5f586569b4d2d0&account_id=personal)
+[Nuvio Android TV Context Menu.png](images/Nuvio%20Android%20TV%20Context%20Menu.png)
 
 **Visual:** App-specific actions focused within a compact centered panel.
 
-**Implementation:** Open app, favourite, reorder, hide and app info. Hide is a launcher preference, not uninstall. App info should hand off to appropriate system screen if supported. Restore focus on dismissal. Use corrected Nuvio and RetroArch glyphs, not approximations shown here.
+**Implementation:** Open app, favourite, reorder, hide and app info. Hide is a launcher preference, not uninstall. App info should hand off to appropriate system screen if supported. Restore focus on dismissal. Use the corrected Nuvio mark from goal 17.
 
 ### 13 — Wi-Fi quick panel
 
-[Nuvio TV launcher Wi-Fi quick panel.png](https://chatgpt.com/library?file_id=libfile_fde3_f-12643f1cc68c8191b2c34267bc50f567_725b7caf59648191af5f586569b4d2d0&account_id=personal)
+[Nuvio TV launcher Wi-Fi quick panel.png](images/Nuvio%20TV%20launcher%20Wi-Fi%20quick%20panel.png)
 
 **Visual:** Anchored status popover with connection information and network settings action.
 
@@ -143,7 +157,7 @@ The local filenames match the downloaded project images. Library links are suppl
 
 ### 14 — Empty game library
 
-[Empty Super Nintendo Game Library.png](https://chatgpt.com/library?file_id=libfile_fde3_f-97cf1e9de1f8819191513a68c5367787_725b7caf59648191af5f586569b4d2d0&account_id=personal)
+[Empty Super Nintendo Game Library.png](images/Empty%20Super%20Nintendo%20Game%20Library.png)
 
 **Visual:** Purposeful empty state with one clear Add game folder action.
 
@@ -151,7 +165,7 @@ The local filenames match the downloaded project images. Library links are suppl
 
 ### 15 — Game import & scanning
 
-[Game import scanner with focused background button.png](https://chatgpt.com/library?file_id=libfile_fde3_f-3a9631abb00481918b12a73fa53c8d79_725b7caf59648191af5f586569b4d2d0&account_id=personal)
+[Game import scanner with focused background button.png](images/Game%20import%20scanner%20with%20focused%20background%20button.png)
 
 **Visual:** Progress, matched/review/skipped counts, and only one focused action.
 
@@ -159,7 +173,7 @@ The local filenames match the downloaded project images. Library links are suppl
 
 ### 16 — Backdrop customization
 
-[Backdrop customization live preview.png (corrected reference in Library)](https://chatgpt.com/library?file_id=libfile_fde3_f-63ba86f8b0948191868f12b66216c963_725b7caf59648191af5f586569b4d2d0&account_id=personal)
+[Backdrop customization live preview.png](images/Backdrop%20customization%20live%20preview.png)
 
 **Visual:** Live backdrop blur/brightness controls over original home dock. The downloaded backdrop preview is the earlier visual. Use the corrected reference linked from Library when available: remove the extra SNES focus border and use the PlayStation controller silhouette, not the PS logo. The revised theme rules also supersede the opaque panel.
 
@@ -167,9 +181,9 @@ The local filenames match the downloaded project images. Library links are suppl
 
 ### 17 — Definitive icon sheet
 
-[Nuvio and RetroArch icon refinements.png](https://chatgpt.com/library?file_id=libfile_fde3_f-c090d1565ba4819193955270ab6bd270_725b7caf59648191af5f586569b4d2d0&account_id=personal)
+[Nuvio and RetroArch icon refinements.png](images/Nuvio%20and%20RetroArch%20icon%20refinements.png)
 
-**Visual:** Thin/light white vector-style icon silhouettes; Nuvio and RetroArch corrected.
+**Visual:** Thin/light white vector-style icon silhouettes; use the corrected Nuvio mark.
 
-**Implementation:** Use this as the definitive silhouette/stroke-weight reference, not a raster sprite sheet. Create individual vector assets, consistent optical size and stroke; Nuvio triangular loop and RetroArch angular alien silhouette replace all outdated forms. Icons remain white; artwork may be colored only in individual media/game tiles or atmospheric backdrops.
+**Implementation:** Use this as the definitive silhouette/stroke-weight reference, not a raster sprite sheet. Create individual vector assets, consistent optical size and stroke; use the Nuvio triangular loop and match console stroke weights. Icons remain white; artwork may be colored only in individual media/game tiles or atmospheric backdrops.
 

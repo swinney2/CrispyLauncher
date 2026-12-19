@@ -1,6 +1,9 @@
 package com.crispy.launcher.media;
 
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Rect;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.LruCache;
@@ -10,7 +13,7 @@ import java.util.concurrent.Executors;
 
 /**
  * Single cached downsampled blurred backdrop renderer (Phase 8).
- * Never runs per-card live blur passes: downsamples artwork to a small 160x90 canvas off the UI
+ * Never runs per-card live blur passes: downsamples artwork to a small 320x180 canvas off the UI
  * thread, applies a fast 3-pass separable box blur, and caches the result keyed by uri + radius.
  */
 public final class BackdropBlurRenderer {
@@ -19,8 +22,8 @@ public final class BackdropBlurRenderer {
         void onReady(String key, Bitmap blurred);
     }
 
-    private static final int SAMPLE_W = 160;
-    private static final int SAMPLE_H = 90;
+    private static final int SAMPLE_W = 320;
+    private static final int SAMPLE_H = 180;
     private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
@@ -43,15 +46,22 @@ public final class BackdropBlurRenderer {
         }
 
         EXECUTOR.execute(() -> {
-            Bitmap small = Bitmap.createScaledBitmap(source, SAMPLE_W, SAMPLE_H, true);
-            Bitmap out = (radius <= 0) ? small : fastBoxBlur(small, Math.max(2, Math.round(radius * 0.75f)));
+            if (source.isRecycled()) return;
+            BackdropCrop crop = new BackdropCrop(source.getWidth(), source.getHeight());
+            Rect src = new Rect(crop.left, crop.top, crop.left + crop.width, crop.top + crop.height);
+            // Draw into owned storage. Never recycle a thumbnail shared with the carousel.
+            Bitmap small = Bitmap.createBitmap(SAMPLE_W, SAMPLE_H, Bitmap.Config.ARGB_8888);
+            new Canvas(small).drawBitmap(source, src, new Rect(0, 0, SAMPLE_W, SAMPLE_H),
+                    new Paint(Paint.FILTER_BITMAP_FLAG));
+            // Three passes at 1/2/3 pixels soften HUD details while retaining scene contours.
+            Bitmap out = radius <= 0 ? small : fastBoxBlur(small, Math.max(1, radius / 8));
             if (out != small) small.recycle();
             CACHE.put(key, out);
             MAIN.post(() -> callback.onReady(key, out));
         });
     }
 
-    /** Fast 3-pass separable box blur on a 160x90 bitmap (true Gaussian approximation, ~2ms on TV CPU). */
+    /** Fast 3-pass separable box blur on a 320x180 bitmap (Gaussian approximation). */
     static Bitmap fastBoxBlur(Bitmap src, int radius) {
         int w = src.getWidth();
         int h = src.getHeight();
@@ -64,6 +74,15 @@ public final class BackdropBlurRenderer {
             blurVertical(tmp, pix, w, h, radius);
         }
 
+        // Restore color separation lost to averaging before the TV brightness overlay.
+        for (int i = 0; i < pix.length; i++) {
+            int rgb = pix[i];
+            int red = (rgb >> 16) & 255;
+            int green = (rgb >> 8) & 255;
+            int blue = rgb & 255;
+            int luma = (red * 54 + green * 183 + blue * 19) >> 8;
+            pix[i] = 0xff000000 | (tone(red, luma) << 16) | (tone(green, luma) << 8) | tone(blue, luma);
+        }
         Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         out.setPixels(pix, 0, w, 0, 0, w, h);
         return out;
@@ -110,6 +129,10 @@ public final class BackdropBlurRenderer {
                 bSum += (addC & 0xFF) - (subC & 0xFF);
             }
         }
+    }
+
+    private static int tone(int channel, int luma) {
+        return clamp((channel * 7 - luma) / 4 - 36, 0, 255);
     }
 
     private static int clamp(int v, int min, int max) {

@@ -2,13 +2,19 @@
 
 Dec 18, 2026 · @Matt
 
+## Current visual work
+
+Follow the [Visual upgrade plan](CrispyLauncher_Visual_Overhaul_Plan.md) starting with V0. The nine original phases below are historical build guidance. Their checkboxes do not track current completion.
+
+Use individual emulators per console. SNES uses Snes9x EX+, GBA uses GBA.emu, GB and GBC use GBC.emu, NES uses NES.emu, N64 uses M64Plus FZ and PSX uses DuckStation where installed. The existing LemuroidLauncher class tries standalone emulators first and retains an optional Lemuroid fallback. Verify installed handlers on the TV. Legacy emulator imagery does not define required apps.
+
 ## Overview
 
-CrispyLauncher is a fork of [cleanyourtv-macdock](https://github.com/snowfluke/cleanyourtv-macdock), rebuilt into a Niagara-style TV home with a Lemuroid gaming hub, for the onn 4K Pro (Google TV).
+CrispyLauncher is a fork of [cleanyourtv-macdock](https://github.com/snowfluke/cleanyourtv-macdock), rebuilt into a Niagara-style TV home with a gaming hub with per-console emulators, for the onn 4K Pro (Google TV).
 
 - **The design is already done.** The project folder holds the 17 reference images, the gallery and the UI/UX implementation spec (“CrispyLauncher — UI/UX implementation references”). Those are the source of truth for layout, focus and behaviour.
 - **This plan covers the rest:** what the fork gives us, what has to change, the order to build it in, and the prompts to hand Claude Code.
-- **Core apps:** Nuvio, YouTube, Spotify, Audible and Lemuroid. Any other app can still be added.
+- **Core apps:** Nuvio, YouTube, Spotify and Audible. Any other app can still be added.
 - **Licence:** the fork is MIT, so we keep the LICENSE file and credit CleanYourTV and macdock.
 
 ## Starting point: what the fork already has
@@ -46,7 +52,7 @@ Where the spec and these decisions disagree, the spec wins on layout and behavio
 | --- | --- |
 | Font | Inter Regular and Bold everywhere, replacing Outfit. Same size and weight for every card label. |
 | App cards | Never the app’s TV banner. Dark tile, white mark centred, the name underneath in Inter. |
-| Brand marks (YouTube, Nuvio, Spotify, Audible, RetroArch) | Single-colour SVGs from [Simple Icons](https://github.com/simple-icons/simple-icons) (CC0), tinted white. If an app isn’t there, use the app’s own icon from the TV, tinted white. Not redrawn by hand. |
+| Brand marks (YouTube, Nuvio, Spotify, Audible) | Single-colour SVGs from [Simple Icons](https://github.com/simple-icons/simple-icons) (CC0), tinted white. If an app isn’t there, use the app’s own icon from the TV, tinted white. Not redrawn by hand. |
 | Generic icons (Settings, Games, consoles, UI) | Drawn as SVGs on a 24×24 grid with one stroke width, matching the thin/light icon sheet |
 | Carousel taper | The focused card is biggest; each step out is a little smaller and dimmer, so the row tapers to both edges rather than only the centre card growing |
 | Frosted glass | Build matte first. Add glass as its own later phase, behind the On/Off toggle, using one cached blurred backdrop rather than blur per card |
@@ -85,8 +91,8 @@ Nine phases, each ending with a test on the onn using the real remote. Don’t s
 - [ ] **Phase 0: Fork and set up.** Fork the repo as CrispyLauncher. Debloat the onn with `PROMPT.md` (start from the onn 4K Plus list). Build and install the launcher unchanged to prove the toolchain works. Copy the spec, gallery and 17 images into `docs/crispy/`. Rewrite `AGENTS.md` and `CLAUDE.md` for CrispyLauncher.
 - [ ] **Phase 1: Foundation.** New package name and app name. Swap Outfit for Inter. One set of design tokens (colours, radii, spacing, type sizes). Add the SVG icons and the brand marks.
 - [ ] **Phase 2: Home shell.** One bottom carousel with five visible cards and the taper. Text-only row switcher above it. Hero title and subtitle. Header with date, search, Wi-Fi and Settings. Dimmed backdrop from the focused item (no blur yet). Focus rules from the spec.
-- [ ] **Phase 3: Apps row.** Uniform cards for Nuvio, YouTube, Spotify, Audible and RetroArch first, then any other installed app. App context menu (open, favourite, move, hide, app info).
-- [ ] **Phase 4: Games.** Add a game folder through Android’s folder picker. Scan it into per-console libraries. Console cards on Home, the console library screen with filters and A–Z, empty and scanning states. Launch games via Lemuroid.
+- [ ] **Phase 3: Apps row.** Uniform cards for Nuvio, YouTube, Spotify and Audible first, then any other installed app. App context menu (open, favourite, move, hide, app info).
+- [ ] **Phase 4: Games.** Add a game folder through Android’s folder picker. Scan it into per-console libraries. Console cards on Home, the console library screen with filters and A–Z, empty and scanning states. Launch games with the standalone emulator for each console.
 - [ ] **Phase 5: Playing and favourites.** Launch history for Continue Playing, typed favourites, game details and the game context menu. Resume only where a save state is confirmed.
 - [ ] **Phase 6: Settings and search.** Two-pane settings, row order, the Wi-Fi panel and search.
 - [ ] **Phase 7: Continue Watching.** Probe what Nuvio publishes first. Build the row only if there’s real data.
@@ -118,8 +124,8 @@ Start each with: “Read AGENTS.md and docs/crispy/ first. Work only on this pha
 | --- | --- |
 | 1 Foundation | Rename the app to CrispyLauncher with a new package name. Replace Outfit with Inter Regular and Bold. Create one design-token file. Add the icon set as vector drawables and the brand marks tinted white. |
 | 2 Home shell | Build the single bottom carousel from spec screen 01: five visible cards, focused card centred and largest, neighbours stepping down in size and brightness. Add the text row switcher, hero title, header and a dimmed backdrop from the focused item. |
-| 3 Apps row | Fill the Apps row with uniform cards, core apps first in this order: Nuvio, YouTube, Spotify, Audible, RetroArch. Then any other app. Build the app context menu from screen 12. |
-| 4 Games | Build screens 02, 06, 14 and 15. Use the system folder picker for ROM access. Launch games directly in RetroArch with the right core for each console. |
+| 3 Apps row | Fill the Apps row with uniform cards, core apps first in this order: Nuvio, YouTube, Spotify, Audible. Then any other app. Build the app context menu from screen 12. |
+| 4 Games | Build screens 02, 06, 14 and 15. Use the system folder picker for ROM access. Launch games with the matching standalone emulator. |
 | 5 Playing and favourites | Build screens 04, 05, 09 and 10 with a real launch history and typed favourites. Show Resume only when a save state is confirmed. |
 | 6 Settings and search | Build screens 07, 08, 11 and 13. |
 | 7 Continue Watching | First write a probe that lists what Nuvio publishes to Watch Next and preview channels on this TV. Show me the result before building screen 03. |
@@ -130,7 +136,7 @@ Start each with: “Read AGENTS.md and docs/crispy/ first. Work only on this pha
 - **Does Nuvio publish anything to Android?** On other TVs YouTube published only preview channels, and Stremio published no Watch Next rows, only a “Continue Watching” preview channel with no dates ([watch-next.md](https://github.com/snowfluke/cleanyourtv-macdock/blob/main/docs/watch-next.md)). Nuvio is unknown until the Phase 7 probe runs.
 - **Where do the ROMs live?** Internal storage, a USB drive or a network share changes how the folder picker and scanner work.
 - **ScreenScraper or SteamGridDB?** Both need a free account and API key for automated downloads.
-- **Which RetroArch build is installed?** The Play Store and the libretro site builds use different package names, which changes the launch intent.
+- **Emulator coverage.** Verify launch, return focus and save-state support separately for each installed emulator.
 - **The onn 4K Pro has no tested list yet.** The repo has one for the onn 4K Plus (2025). Treat the Pro as new hardware: back up first and disable in small batches.
 - **The refactor is big.** Upstream’s home logic sits mostly in one 4,000-line `MainActivity.java`. If Phase 2 fights it, a cleaner option is a new home screen that reuses only the tiles, settings and install scripts.
 - **Glass on low-end hardware.** If the blurred backdrop stutters on the onn, ship the matte theme with glass Off by default.

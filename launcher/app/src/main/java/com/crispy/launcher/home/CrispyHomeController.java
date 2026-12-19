@@ -27,10 +27,13 @@ import com.crispy.launcher.games.ConsoleLibraryActivity;
 import com.crispy.launcher.games.ConsolePlatform;
 import com.crispy.launcher.games.GameDetailsActivity;
 import com.crispy.launcher.games.GameEntry;
+import com.crispy.launcher.games.GameCatalog;
+import com.crispy.launcher.games.GameMetadata;
 import com.crispy.launcher.games.GameLibraryStore;
 import com.crispy.launcher.games.LemuroidLauncher;
 import com.crispy.launcher.games.RelativeTime;
 import com.crispy.launcher.media.ArtPreloader;
+import com.crispy.launcher.media.ArtworkSlot;
 import com.crispy.launcher.media.ContinueWatchingItem;
 import com.crispy.launcher.media.ContinueWatchingRepository;
 import com.crispy.launcher.media.GameArtFetcher;
@@ -82,9 +85,12 @@ public final class CrispyHomeController {
 
     private final AppContextMenuOverlay appContextMenu;
     private final GameContextMenuOverlay gameContextMenu;
+    private final GameArtworkPickerOverlay artworkPicker;
     private final WifiQuickPanelOverlay wifiQuickPanel;
     private final BackdropCustomizeOverlay backdropOverlay;
     private final RomScanOverlay romScanOverlay;
+    private String lastMenuGameId;
+    private String activeBackdropGameId;
 
     private final Typeface interRegular;
     private final Typeface interBold;
@@ -189,6 +195,23 @@ public final class CrispyHomeController {
             }
         });
 
+        artworkPicker = new GameArtworkPickerOverlay(activity, modalOverlay, mainContent, new GameArtworkPickerOverlay.Callback() {
+            @Override
+            public void onArtworkChanged(GameEntry game, ArtworkSlot slot) {
+                applyGameArtworkUpdate(game, slot);
+            }
+
+            @Override
+            public void onReturnToMenu(GameEntry game) {
+                if (game != null) {
+                    lastMenuGameId = game.id;
+                    gameContextMenu.show(game, appPrefs.isFavoriteId(game.id), true);
+                } else {
+                    carousel.requestFocus();
+                }
+            }
+        });
+
         gameContextMenu = new GameContextMenuOverlay(activity, modalOverlay, mainContent, new GameContextMenuOverlay.Callback() {
             @Override
             public void onStartGame(GameEntry game) {
@@ -204,6 +227,12 @@ public final class CrispyHomeController {
             }
 
             @Override
+            public void onChangeArtwork(GameEntry game) {
+                lastMenuGameId = game != null ? game.id : null;
+                artworkPicker.show(game);
+            }
+
+            @Override
             public void onToggleFavorite(GameEntry game) {
                 boolean nowFav = appPrefs.toggleFavoriteId(game.id);
                 reloadAllRowsPreservingSelection();
@@ -216,6 +245,7 @@ public final class CrispyHomeController {
 
             @Override
             public void onDismissed() {
+                restoreFocusToGameId(lastMenuGameId);
                 carousel.requestFocus();
             }
         });
@@ -259,7 +289,18 @@ public final class CrispyHomeController {
         carousel.post(carousel::requestFocus);
     }
 
+    private final Runnable catalogRefresh = this::refreshCatalogRows;
+
+    private void refreshCatalogRows() {
+        if (!appContextMenu.isShowing() && !gameContextMenu.isShowing() && !artworkPicker.isShowing()
+                && !wifiQuickPanel.isShowing() && !backdropOverlay.isShowing()
+                && !romScanOverlay.isShowing() && !carousel.isReorderMode()) {
+            reloadAllRowsPreservingSelection();
+        }
+    }
+
     public void onResume() {
+        GameCatalog.observe(catalogRefresh);
         updateClock();
         if (!clockReceiverRegistered) {
             IntentFilter filter = new IntentFilter();
@@ -269,7 +310,7 @@ public final class CrispyHomeController {
             activity.registerReceiver(clockReceiver, filter);
             clockReceiverRegistered = true;
         }
-        if (!appContextMenu.isShowing() && !gameContextMenu.isShowing()
+        if (!appContextMenu.isShowing() && !gameContextMenu.isShowing() && !artworkPicker.isShowing()
                 && !wifiQuickPanel.isShowing() && !backdropOverlay.isShowing()
                 && !romScanOverlay.isShowing() && !carousel.isReorderMode()) {
             applyHeaderSettings();
@@ -285,6 +326,7 @@ public final class CrispyHomeController {
     }
 
     public void onPause() {
+        GameCatalog.remove(catalogRefresh);
         if (clockReceiverRegistered) {
             activity.unregisterReceiver(clockReceiver);
             clockReceiverRegistered = false;
@@ -294,6 +336,9 @@ public final class CrispyHomeController {
     public void onNewIntent() {
         if (appContextMenu.isShowing()) {
             appContextMenu.dismiss();
+        }
+        if (artworkPicker.isShowing()) {
+            artworkPicker.dismiss();
         }
         if (gameContextMenu.isShowing()) {
             gameContextMenu.dismiss();
@@ -326,6 +371,10 @@ public final class CrispyHomeController {
     public boolean handleBackPressed() {
         if (appContextMenu.isShowing()) {
             appContextMenu.dismiss();
+            return true;
+        }
+        if (artworkPicker.isShowing()) {
+            artworkPicker.dismiss();
             return true;
         }
         if (gameContextMenu.isShowing()) {
@@ -462,7 +511,12 @@ public final class CrispyHomeController {
     }
 
     private HomeItem buildGameHomeItem(GameEntry g, String subtitle, HomeRow targetRow) {
-        String artKey = GameArtFetcher.primaryKeyFor(g);
+        GameMetadata info = GameCatalog.find(g);
+        if (info != null && !info.summary().isEmpty()) {
+            subtitle = g.platform.displayName + " · " + info.summary();
+            if (g.lastPlayedMs > 0) subtitle += " · " + RelativeTime.formatLastPlayed(g.lastPlayedMs, System.currentTimeMillis());
+        }
+        String artKey = GameArtFetcher.cacheKeyFor(activity, g, ArtworkSlot.CARD);
         android.graphics.Bitmap cached = ImageArtCache.getCached(artKey);
         HomeItem hi = new HomeItem(
                 g.id,
@@ -480,6 +534,8 @@ public final class CrispyHomeController {
         );
         if (cached == null && artKey != null) {
             ArtPreloader.loadGameArt(activity, g, (game, key, bmp) -> {
+                String currentCardKey = GameArtFetcher.cacheKeyFor(activity, game, ArtworkSlot.CARD);
+                if (!java.util.Objects.equals(currentCardKey, key)) return;
                 hi.artworkBitmap = bmp;
                 if (activeRow == targetRow) {
                     carousel.notifyArtworkUpdated();
@@ -797,6 +853,7 @@ public final class CrispyHomeController {
                 } else if (item.kind == HomeItem.Kind.GAME) {
                     GameEntry game = findGameById(item.id);
                     if (game != null) {
+                        lastMenuGameId = game.id;
                         gameContextMenu.show(game, appPrefs.isFavoriteId(game.id));
                     }
                 }
@@ -873,7 +930,43 @@ public final class CrispyHomeController {
         // Live Nuvio backdrop & truthful subtitle on Apps row (Screen 01)
         String artKey = item.artworkUri != null ? item.artworkUri : item.id;
         android.graphics.Bitmap artBmp = item.artworkBitmap;
-        if (item.kind == HomeItem.Kind.APP && "com.nuvio.tv".equals(item.packageName)) {
+        activeBackdropGameId = null;
+        boolean asyncGameBackdrop = false;
+        if (item.kind == HomeItem.Kind.GAME) {
+            GameEntry game = findGameById(item.id);
+            if (game != null) {
+                activeBackdropGameId = game.id;
+                String bgKey = GameArtFetcher.cacheKeyFor(activity, game, ArtworkSlot.BACKDROP);
+                if (bgKey == null) {
+                    artKey = null;
+                    artBmp = null;
+                } else {
+                    android.graphics.Bitmap cachedBg = ImageArtCache.getCached(bgKey);
+                    if (cachedBg != null && !cachedBg.isRecycled()) {
+                        artKey = bgKey;
+                        artBmp = cachedBg;
+                    } else {
+                        artKey = null;
+                        artBmp = null;
+                        asyncGameBackdrop = true;
+                        final String requestedGameId = game.id;
+                        final String requestedKey = bgKey;
+                        ArtPreloader.loadGameBackdrop(activity, game, (g, k, bmp) -> {
+                            if (g == null || !requestedGameId.equals(activeBackdropGameId)) return;
+                            String currentKey = GameArtFetcher.cacheKeyFor(activity, g, ArtworkSlot.BACKDROP);
+                            if (!java.util.Objects.equals(requestedKey, currentKey) || !java.util.Objects.equals(k, currentKey)) {
+                                return;
+                            }
+                            if (bmp != null && !bmp.isRecycled() && k != null) {
+                                updateBackdropArtwork(k, bmp, false);
+                            } else {
+                                backdropHelper.update(null, null, 1, 0f, false, false);
+                            }
+                        });
+                    }
+                }
+            }
+        } else if (item.kind == HomeItem.Kind.APP && "com.nuvio.tv".equals(item.packageName)) {
             HomeItem topNuvio = findTopNuvioContinueWatching();
             if (topNuvio != null) {
                 if (!carousel.isReorderMode()) {
@@ -906,10 +999,13 @@ public final class CrispyHomeController {
                         artBmp = cached;
                     } else {
                         final String consoleId = item.id;
-                        ArtPreloader.loadGameArt(activity, heroGame, (g, k, bmp) -> {
+                        final String requestedKey = lpKey;
+                        ArtPreloader.loadAutoGameArt(activity, heroGame, (g, k, bmp) -> {
                             HomeItem focused = carousel.getSelectedItem();
-                            if (activeRow == HomeRow.GAMES && focused != null && consoleId.equals(focused.id)) {
-                                updateHeroAndBackdrop(focused);
+                            if (activeRow == HomeRow.GAMES && focused != null && consoleId.equals(focused.id)
+                                    && requestedKey != null && requestedKey.equals(k)
+                                    && bmp != null && !bmp.isRecycled()) {
+                                updateBackdropArtwork(k, bmp, false);
                             }
                         });
                     }
@@ -920,7 +1016,74 @@ public final class CrispyHomeController {
         heroTitle.setText(heroName);
         heroSubtitle.setText(subtitleText);
         animateBackdropColor(settingsStore.isBackdropEnabled() ? item.backdropTintColor : defaultBackdropColor);
-        updateBackdropArtwork(artKey, artBmp, immediateBackdrop);
+        if (!asyncGameBackdrop) {
+            updateBackdropArtwork(artKey, artBmp, immediateBackdrop);
+        } else {
+            backdropHelper.update(null, null, 1, 0f, false, immediateBackdrop);
+        }
+    }
+
+    private void restoreFocusToGameId(String gameId) {
+        if (gameId == null) return;
+        List<HomeItem> snap = carousel.getItemsSnapshot();
+        for (int i = 0; i < snap.size(); i++) {
+            if (gameId.equals(snap.get(i).id)) {
+                carousel.jumpToIndex(i);
+                return;
+            }
+        }
+    }
+
+    private void applyGameArtworkUpdate(GameEntry game, ArtworkSlot slot) {
+        if (game == null) return;
+        if (slot == ArtworkSlot.CARD) {
+            String cardKey = GameArtFetcher.cacheKeyFor(activity, game, ArtworkSlot.CARD);
+            if (cardKey == null) {
+                updateGameItemBitmaps(game.id, null);
+                HomeItem sel = carousel.getSelectedItem();
+                if (sel != null && game.id.equals(sel.id)) {
+                    updateHeroAndBackdrop(sel, false);
+                }
+            } else {
+                android.graphics.Bitmap cached = ImageArtCache.getCached(cardKey);
+                if (cached != null) {
+                    updateGameItemBitmaps(game.id, cached);
+                    HomeItem sel = carousel.getSelectedItem();
+                    if (sel != null && game.id.equals(sel.id)) {
+                        updateHeroAndBackdrop(sel, false);
+                    }
+                } else {
+                    updateGameItemBitmaps(game.id, null);
+                    ArtPreloader.loadGameArt(activity, game, (g, k, bmp) -> {
+                        if (g == null) return;
+                        String currentKey = GameArtFetcher.cacheKeyFor(activity, g, ArtworkSlot.CARD);
+                        if (!java.util.Objects.equals(currentKey, k)) return;
+                        updateGameItemBitmaps(g.id, bmp);
+                        HomeItem sel = carousel.getSelectedItem();
+                        if (sel != null && g.id.equals(sel.id)) {
+                            updateHeroAndBackdrop(sel, false);
+                        }
+                    });
+                }
+            }
+        } else {
+            HomeItem sel = carousel.getSelectedItem();
+            if (sel != null && game.id.equals(sel.id)) {
+                updateHeroAndBackdrop(sel, false);
+            }
+        }
+    }
+
+    private void updateGameItemBitmaps(String gameId, android.graphics.Bitmap bmp) {
+        for (List<HomeItem> list : rowData.values()) {
+            if (list == null) continue;
+            for (HomeItem hi : list) {
+                if (hi.kind == HomeItem.Kind.GAME && gameId.equals(hi.id)) {
+                    hi.artworkBitmap = bmp;
+                }
+            }
+        }
+        carousel.notifyArtworkUpdated();
     }
 
     private HomeItem findTopNuvioContinueWatching() {

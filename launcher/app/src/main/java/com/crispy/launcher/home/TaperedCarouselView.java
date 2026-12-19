@@ -316,7 +316,7 @@ public final class TaperedCarouselView extends View {
         float bmpAspect = (float) bmp.getWidth() / Math.max(1, bmp.getHeight());
         float rectAspect = rect.width() / Math.max(1f, rect.height());
         if (bmpAspect < 1.05f) {
-            // Portrait cover (e.g. Named_Boxarts fallback): full-bleed darkened color-fill edge-to-edge
+            // Portrait media: full-bleed darkened color-fill edge-to-edge
             // behind the crisp centered cover so the card never looks like a postage stamp.
             int cropH = Math.round(bmp.getWidth() / rectAspect);
             int y0 = Math.max(0, (bmp.getHeight() - cropH) / 2);
@@ -330,6 +330,12 @@ public final class TaperedCarouselView extends View {
             float dstW = dstH * bmpAspect;
             float left = rect.centerX() - dstW * 0.5f;
             artDstRect.set(left, rect.top, left + dstW, rect.bottom);
+            artPaint.setAlpha(contentAlpha);
+            canvas.drawBitmap(bmp, artSrcRect, artDstRect, artPaint);
+        } else if (item.kind == HomeItem.Kind.GAME && bmpAspect > rectAspect) {
+            // Keep banner lettering intact. The lower edge fades into the label area.
+            artSrcRect.set(0, 0, bmp.getWidth(), bmp.getHeight());
+            artDstRect.set(rect.left, rect.top, rect.right, rect.top + rect.width() / bmpAspect);
             artPaint.setAlpha(contentAlpha);
             canvas.drawBitmap(bmp, artSrcRect, artDstRect, artPaint);
         } else {
@@ -400,7 +406,7 @@ public final class TaperedCarouselView extends View {
         int[] accentPalette = {
                 0xFF1D2B3A, 0xFF2B1F36, 0xFF1A2F2A, 0xFF33231D, 0xFF1E263D, 0xFF2E1E2B
         };
-        int hash = item.title != null ? Math.abs(item.title.hashCode()) : 0;
+        int hash = item.title != null ? (item.title.hashCode() & Integer.MAX_VALUE) : 0;
         int topColor = accentPalette[hash % accentPalette.length];
         int botColor = 0xFF0E1014;
         artScrimPaint.setShader(new LinearGradient(
@@ -437,11 +443,14 @@ public final class TaperedCarouselView extends View {
     private void drawCardContent(Canvas canvas, HomeItem item, RectF rect, float scale, float alpha) {
         int contentAlpha = Math.round(255f * alpha);
         float iconSize = baseIconSize * scale;
+        if (item.kind == HomeItem.Kind.CONSOLE) {
+            iconSize = Math.min(iconSize * 1.46f, rect.height() * 0.60f);
+        }
         float labelSize = baseLabelSize * scale;
         labelPaint.setTextSize(labelSize);
         labelPaint.setAlpha(contentAlpha);
 
-        float labelGap = 10f * dp * scale;
+        float labelGap = (item.kind == HomeItem.Kind.CONSOLE ? 0f : 10f) * dp * scale;
         Paint.FontMetrics fm = labelPaint.getFontMetrics();
         float labelHeight = fm.descent - fm.ascent;
         float groupHeight = iconSize + labelGap + labelHeight;

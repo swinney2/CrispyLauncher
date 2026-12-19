@@ -10,6 +10,9 @@
     <string name="crispy_menu_hide_from_launcher">Hide from launcher</string>
     <string name="crispy_menu_app_info">App info</string>
     <string name="crispy_back">Back</string>
+    <string name="crispy_hide_hacks">Hide hacks</string>
+    <string name="crispy_show_hacks">Show hacks</string>
+    <string name="crispy_recent_short">Recent</string>
     <string name="crispy_filter_all">All</string>
     <string name="crispy_filter_favorites">Favorites</string>
     <string name="crispy_filter_recent">Recently played</string>
@@ -27,6 +30,16 @@
     <string name="crispy_done">Done</string>
     <string name="crispy_start_game">Start game</string>
     <string name="crispy_view_details">View details</string>
+    <string name="crispy_change_artwork">Change artwork</string>
+    <string name="crispy_art_slot_card">Card</string>
+    <string name="crispy_art_slot_backdrop">Backdrop</string>
+    <string name="crispy_art_auto">Auto</string>
+    <string name="crispy_art_match_card">Match card</string>
+    <string name="crispy_art_none">None</string>
+    <string name="crispy_art_current">Current</string>
+    <string name="crispy_art_loading">Loading…</string>
+    <string name="crispy_art_unavailable">Unavailable</string>
+    <string name="crispy_art_no_more">No other artwork found</string>
     <string name="crispy_favorite">Favorite</string>
     <string name="crispy_favorited">Favorited</string>
     <string name="crispy_network_settings">Network settings</string>

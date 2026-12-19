@@ -27,10 +27,12 @@ import android.widget.Toast;
 import com.crispy.launcher.apps.AppPrefsStore;
 import com.crispy.launcher.home.CrispyGlassSurface;
 import com.crispy.launcher.home.CrossfadeBackdropHelper;
+import com.crispy.launcher.home.GameArtworkPickerOverlay;
 import com.crispy.launcher.home.GameContextMenuOverlay;
 import com.crispy.launcher.home.HomeItem;
 import com.crispy.launcher.home.TaperedCarouselView;
 import com.crispy.launcher.media.ArtPreloader;
+import com.crispy.launcher.media.ArtworkSlot;
 import com.crispy.launcher.media.GameArtFetcher;
 import com.crispy.launcher.media.ImageArtCache;
 import com.crispy.launcher.settings.SettingsPrefsStore;
@@ -71,6 +73,9 @@ public final class ConsoleLibraryActivity extends Activity {
     private TextView filterAll;
     private TextView filterFavorites;
     private TextView filterRecent;
+    private TextView toggleHacks;
+    private static final String HIDE_HACKS = "hide_smw_hacks";
+    private boolean hideHacks;
     private View btnAddFolderTop;
     private LinearLayout azIndexContainer;
     private View populatedContainer;
@@ -93,6 +98,9 @@ public final class ConsoleLibraryActivity extends Activity {
     private final List<TextView> azLetterViews = new ArrayList<>();
     private RomScanner activeScanner;
     private GameContextMenuOverlay gameContextMenu;
+    private GameArtworkPickerOverlay artworkPicker;
+    private String lastMenuGameId;
+    private String activeBackdropGameId;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -125,6 +133,16 @@ public final class ConsoleLibraryActivity extends Activity {
         filterAll = findViewById(R.id.crispy_filter_all);
         filterFavorites = findViewById(R.id.crispy_filter_favorites);
         filterRecent = findViewById(R.id.crispy_filter_recent);
+        toggleHacks = findViewById(R.id.crispy_toggle_hacks);
+        if (platform == ConsolePlatform.SNES) {
+            hideHacks = getPreferences(MODE_PRIVATE).getBoolean(HIDE_HACKS, false);
+            toggleHacks.setVisibility(View.VISIBLE);
+            filterRecent.setText(R.string.crispy_recent_short);
+            int pad = Math.round(9f * getResources().getDisplayMetrics().density);
+            for (TextView tab : new TextView[]{filterAll, filterFavorites, filterRecent}) {
+                tab.setPaddingRelative(pad, tab.getPaddingTop(), pad, tab.getPaddingBottom());
+            }
+        }
         btnAddFolderTop = findViewById(R.id.crispy_lib_add_folder_top);
         azIndexContainer = findViewById(R.id.crispy_lib_az_index);
         populatedContainer = findViewById(R.id.crispy_lib_populated);
@@ -143,6 +161,23 @@ public final class ConsoleLibraryActivity extends Activity {
         consoleIcon.setImageResource(platform.iconRes);
         consoleName.setText(platform.displayName);
 
+        artworkPicker = new GameArtworkPickerOverlay(this, overlayHost, mainContent, new GameArtworkPickerOverlay.Callback() {
+            @Override
+            public void onArtworkChanged(GameEntry game, ArtworkSlot slot) {
+                applyArtworkUpdate(game, slot);
+            }
+
+            @Override
+            public void onReturnToMenu(GameEntry game) {
+                if (game != null) {
+                    lastMenuGameId = game.id;
+                    gameContextMenu.show(game, appPrefs.isFavoriteId(game.id), true);
+                } else {
+                    carousel.requestFocus();
+                }
+            }
+        });
+
         gameContextMenu = new GameContextMenuOverlay(this, overlayHost, mainContent, new GameContextMenuOverlay.Callback() {
             @Override
             public void onStartGame(GameEntry game) {
@@ -154,6 +189,12 @@ public final class ConsoleLibraryActivity extends Activity {
                 Intent i = new Intent(ConsoleLibraryActivity.this, GameDetailsActivity.class);
                 i.putExtra(GameDetailsActivity.EXTRA_GAME_ID, game.id);
                 startActivity(i);
+            }
+
+            @Override
+            public void onChangeArtwork(GameEntry game) {
+                lastMenuGameId = game != null ? game.id : null;
+                artworkPicker.show(game);
             }
 
             @Override
@@ -169,6 +210,7 @@ public final class ConsoleLibraryActivity extends Activity {
 
             @Override
             public void onDismissed() {
+                restoreFocusToGameId(lastMenuGameId);
                 carousel.requestFocus();
             }
         });
@@ -182,9 +224,21 @@ public final class ConsoleLibraryActivity extends Activity {
         }
     }
 
+    private final Runnable catalogRefresh = this::refreshCatalog;
+
+    private void refreshCatalog() {
+        if (overlayHost.getVisibility() != View.VISIBLE) refreshLibrary(false);
+    }
+
+    @Override protected void onPause() {
+        GameCatalog.remove(catalogRefresh);
+        super.onPause();
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
+        GameCatalog.observe(catalogRefresh);
         if (overlayHost.getVisibility() != View.VISIBLE) {
             refreshLibrary(false);
         }
@@ -193,6 +247,10 @@ public final class ConsoleLibraryActivity extends Activity {
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_BACK) {
+            if (artworkPicker != null && artworkPicker.isShowing()) {
+                artworkPicker.dismiss();
+                return true;
+            }
             if (gameContextMenu != null && gameContextMenu.isShowing()) {
                 gameContextMenu.dismiss();
                 return true;
@@ -229,6 +287,17 @@ public final class ConsoleLibraryActivity extends Activity {
         filterRecent.setNextFocusLeftId(filterFavorites.getId());
         filterRecent.setNextFocusRightId(btnAddFolderTop.getId());
         btnAddFolderTop.setNextFocusLeftId(filterRecent.getId());
+        if (platform == ConsolePlatform.SNES) {
+            filterRecent.setNextFocusRightId(toggleHacks.getId());
+            toggleHacks.setNextFocusLeftId(filterRecent.getId());
+            toggleHacks.setNextFocusRightId(btnAddFolderTop.getId());
+            btnAddFolderTop.setNextFocusLeftId(toggleHacks.getId());
+            toggleHacks.setOnClickListener(v -> {
+                hideHacks = !hideHacks;
+                getPreferences(MODE_PRIVATE).edit().putBoolean(HIDE_HACKS, hideHacks).apply();
+                refreshLibrary(false);
+            });
+        }
 
         View.OnKeyListener downToContent = (v, keyCode, event) -> {
             if (event.getAction() == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
@@ -241,6 +310,7 @@ public final class ConsoleLibraryActivity extends Activity {
         filterAll.setOnKeyListener(downToContent);
         filterFavorites.setOnKeyListener(downToContent);
         filterRecent.setOnKeyListener(downToContent);
+        toggleHacks.setOnKeyListener(downToContent);
         btnAddFolderTop.setOnKeyListener(downToContent);
 
         btnEmptyAddFolder.setOnKeyListener((v, keyCode, event) -> {
@@ -271,6 +341,7 @@ public final class ConsoleLibraryActivity extends Activity {
             public void onContextMenu(HomeItem item) {
                 GameEntry game = findDisplayedGameById(item != null ? item.id : null);
                 if (game != null && gameContextMenu != null) {
+                    lastMenuGameId = game.id;
                     gameContextMenu.show(game, appPrefs.isFavoriteId(game.id));
                 }
             }
@@ -325,6 +396,7 @@ public final class ConsoleLibraryActivity extends Activity {
 
     private void refreshLibrary(boolean requestInitialFocus) {
         updateFilterTabVisuals();
+        toggleHacks.setText(hideHacks ? R.string.crispy_show_hacks : R.string.crispy_hide_hacks);
         List<GameEntry> allForConsole = libraryStore.getGamesForPlatform(platform);
         displayedGames = new ArrayList<>();
 
@@ -343,9 +415,11 @@ public final class ConsoleLibraryActivity extends Activity {
             displayedGames.sort((a, b) -> Long.compare(b.lastPlayedMs, a.lastPlayedMs));
         }
 
+        if (hideHacks) displayedGames.removeIf(SnesMetadata::isMarioWorldHack);
+
         if (allForConsole.isEmpty()) {
             populatedContainer.setVisibility(View.GONE);
-            azIndexContainer.setVisibility(View.GONE);
+            buildAzIndex();
             emptyContainer.setVisibility(View.VISIBLE);
             if (requestInitialFocus) {
                 btnEmptyAddFolder.post(btnEmptyAddFolder::requestFocus);
@@ -362,8 +436,13 @@ public final class ConsoleLibraryActivity extends Activity {
             Drawable iconCopy = (consoleDrawable != null && consoleDrawable.getConstantState() != null)
                     ? consoleDrawable.getConstantState().newDrawable(getResources()).mutate()
                     : consoleDrawable;
-            String subtitle = platform.displayName + " \u00B7 " + g.fileName;
-            String artKey = GameArtFetcher.primaryKeyFor(g);
+            GameMetadata info = GameCatalog.find(g);
+            String subtitle = info == null || info.summary().isEmpty() ? platform.displayName : info.summary();
+            if (info != null && !info.summary().isEmpty() && g.lastPlayedMs == 0) subtitle += " \u00B7 " + platform.displayName;
+            if (g.lastPlayedMs > 0) {
+                subtitle += " \u00B7 " + RelativeTime.formatLastPlayed(g.lastPlayedMs, System.currentTimeMillis());
+            }
+            String artKey = GameArtFetcher.cacheKeyFor(this, g, ArtworkSlot.CARD);
             android.graphics.Bitmap cachedArt = ImageArtCache.getCached(artKey);
             items.add(new HomeItem(
                     g.id,
@@ -383,9 +462,19 @@ public final class ConsoleLibraryActivity extends Activity {
 
         int prevIdx = carousel.getSelectedIndex();
         int idx = items.isEmpty() ? 0 : Math.min(prevIdx, items.size() - 1);
+        HomeItem previous = carousel.getSelectedItem();
+        if (previous != null) {
+            for (int i = 0; i < items.size(); i++) {
+                if (previous.id.equals(items.get(i).id)) {
+                    idx = i;
+                    break;
+                }
+            }
+        }
         String emptyFilterHint = currentFilter == FilterMode.FAVORITES
                 ? "No favorite " + platform.shortLabel + " games yet"
                 : "No recently played " + platform.shortLabel + " games yet";
+        if (hideHacks && currentFilter == FilterMode.ALL) emptyFilterHint = "All games are hidden";
         carousel.setItems(items, idx, emptyFilterHint);
         preloadWindowAround(idx);
         buildAzIndex();
@@ -399,24 +488,24 @@ public final class ConsoleLibraryActivity extends Activity {
         azIndexContainer.removeAllViews();
         azLetterViews.clear();
         List<String> letters = GameLibraryStore.availableIndexLetters(displayedGames);
-        if (letters.isEmpty() || currentFilter == FilterMode.RECENT) {
-            azIndexContainer.setVisibility(View.GONE);
-            return;
-        }
         azIndexContainer.setVisibility(View.VISIBLE);
-
-        for (int i = 0; i < letters.size(); i++) {
-            final String letter = letters.get(i);
+        List<TextView> enabled = new ArrayList<>();
+        for (char initial : "#ABCDEFGHIJKLMNOPQRSTUVWXYZ".toCharArray()) {
+            final String letter = String.valueOf(initial);
+            boolean available = letters.contains(letter);
             TextView tv = new TextView(this);
             tv.setId(View.generateViewId());
             tv.setText(letter);
             tv.setTypeface(interRegular);
             tv.setTextSize(12f);
+            tv.setIncludeFontPadding(false);
             tv.setTextColor(colorTextMuted);
             tv.setGravity(Gravity.CENTER);
-            tv.setPadding(0, Math.round(3f * dp), 0, Math.round(3f * dp));
+            tv.setAlpha(available ? 1f : 0.32f);
             tv.setBackgroundResource(R.drawable.crispy_row_tab_focus_bg);
-            tv.setFocusable(true);
+            tv.setFocusable(available);
+            tv.setEnabled(available);
+            if (available) enabled.add(tv);
             tv.setTag(letter);
             tv.setOnFocusChangeListener((v, hasFocus) -> {
                 if (hasFocus) {
@@ -431,17 +520,22 @@ public final class ConsoleLibraryActivity extends Activity {
                 return false;
             });
             azIndexContainer.addView(tv, new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                    ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
             azLetterViews.add(tv);
         }
 
-        for (int i = 0; i < azLetterViews.size(); i++) {
-            TextView tv = azLetterViews.get(i);
-            tv.setNextFocusUpId(azLetterViews.get(Math.max(0, i - 1)).getId());
-            tv.setNextFocusDownId(azLetterViews.get(Math.min(azLetterViews.size() - 1, i + 1)).getId());
+        for (int i = 0; i < enabled.size(); i++) {
+            TextView tv = enabled.get(i);
+            tv.setNextFocusUpId(i == 0 ? btnAddFolderTop.getId() : enabled.get(i - 1).getId());
+            tv.setNextFocusDownId(enabled.get(Math.min(enabled.size() - 1, i + 1)).getId());
             tv.setNextFocusRightId(tv.getId());
         }
-        btnAddFolderTop.setNextFocusDownId(azLetterViews.get(0).getId());
+        btnAddFolderTop.setNextFocusDownId(enabled.isEmpty() ? View.NO_ID : enabled.get(0).getId());
+        btnAddFolderTop.setOnKeyListener(enabled.isEmpty() ? (v, key, event) -> {
+            if (key != KeyEvent.KEYCODE_DPAD_DOWN || event.getAction() != KeyEvent.ACTION_DOWN) return false;
+            focusPrimaryContent();
+            return true;
+        } : null);
         updateAzHighlight(carousel.getSelectedItem());
     }
 
@@ -459,30 +553,97 @@ public final class ConsoleLibraryActivity extends Activity {
         for (TextView tv : azLetterViews) {
             boolean match = activeLetter.equals(tv.getTag());
             tv.setTypeface(match ? interBold : interRegular);
-            tv.setTextSize(match ? 14f : 11f);
-            tv.setTextColor(match ? colorTextPrimary : colorTextMuted);
+            tv.setTextSize(match ? 14f : 12f);
+            tv.setTextColor(match ? colorTextPrimary : colorTextSecondary);
         }
     }
 
     private void updateHeroForItem(HomeItem item) {
         if (item == null) {
             heroTitle.setText(platform.displayName);
-            heroSubtitle.setText(currentFilter == FilterMode.FAVORITES
+            updateLibraryBackdrop(null);
+            heroSubtitle.setText(hideHacks ? "Select Show hacks to include Super Mario World hacks"
+                    : currentFilter == FilterMode.FAVORITES
                     ? "Hold OK on a game to add it to Favorites"
                     : "Launch a game to see it here");
             updateAzHighlight(null);
             return;
         }
-        heroTitle.setText(item.title);
+        heroTitle.setText(appPrefs.isFavoriteId(item.id) ? item.title + "  \u2606" : item.title);
         heroSubtitle.setText(item.subtitle);
         updateAzHighlight(item);
         updateLibraryBackdrop(item);
         preloadWindowAround(carousel.getSelectedIndex());
     }
 
+    private void restoreFocusToGameId(String gameId) {
+        if (gameId == null) return;
+        List<HomeItem> snap = carousel.getItemsSnapshot();
+        for (int i = 0; i < snap.size(); i++) {
+            if (gameId.equals(snap.get(i).id)) {
+                carousel.jumpToIndex(i);
+                return;
+            }
+        }
+    }
+
+    private void applyArtworkUpdate(GameEntry game, ArtworkSlot slot) {
+        if (game == null) return;
+        if (slot == ArtworkSlot.CARD) {
+            String cardKey = GameArtFetcher.cacheKeyFor(this, game, ArtworkSlot.CARD);
+            if (cardKey == null) {
+                setItemBitmap(game.id, null);
+                HomeItem sel = carousel.getSelectedItem();
+                if (sel != null && game.id.equals(sel.id)) {
+                    updateLibraryBackdrop(sel);
+                }
+            } else {
+                android.graphics.Bitmap cached = ImageArtCache.getCached(cardKey);
+                if (cached != null) {
+                    setItemBitmap(game.id, cached);
+                    HomeItem sel = carousel.getSelectedItem();
+                    if (sel != null && game.id.equals(sel.id)) {
+                        updateLibraryBackdrop(sel);
+                    }
+                } else {
+                    setItemBitmap(game.id, null);
+                    ArtPreloader.loadGameArt(this, game, (g, k, bmp) -> {
+                        if (isFinishing() || isDestroyed() || g == null) return;
+                        String currentKey = GameArtFetcher.cacheKeyFor(this, g, ArtworkSlot.CARD);
+                        if (!java.util.Objects.equals(currentKey, k)) return;
+                        setItemBitmap(g.id, bmp);
+                        HomeItem sel = carousel.getSelectedItem();
+                        if (sel != null && g.id.equals(sel.id)) {
+                            updateLibraryBackdrop(sel);
+                        }
+                    });
+                }
+            }
+        } else {
+            HomeItem sel = carousel.getSelectedItem();
+            if (sel != null && game.id.equals(sel.id)) {
+                updateLibraryBackdrop(sel);
+            }
+        }
+    }
+
+    private void setItemBitmap(String gameId, android.graphics.Bitmap bmp) {
+        List<HomeItem> snap = carousel.getItemsSnapshot();
+        for (HomeItem hi : snap) {
+            if (gameId.equals(hi.id)) {
+                hi.artworkBitmap = bmp;
+                carousel.notifyArtworkUpdated();
+                break;
+            }
+        }
+    }
+
     private void preloadWindowAround(int centerIndex) {
         if (displayedGames.isEmpty()) return;
         ArtPreloader.preloadWindow(this, displayedGames, centerIndex, 8, (game, artKey, bmp) -> {
+            if (isFinishing() || isDestroyed() || game == null) return;
+            String currentCardKey = GameArtFetcher.cacheKeyFor(this, game, ArtworkSlot.CARD);
+            if (!java.util.Objects.equals(currentCardKey, artKey)) return;
             List<HomeItem> snap = carousel.getItemsSnapshot();
             for (HomeItem hi : snap) {
                 if (game.id.equals(hi.id)) {
@@ -501,9 +662,44 @@ public final class ConsoleLibraryActivity extends Activity {
         if (backdropHelper == null) return;
         int radius = settingsStore.getBackdropBlur().radius;
         float targetAlpha = Math.max(0.05f, Math.min(1f, settingsStore.getBackdropBrightness() / 100f));
-        String key = item != null && item.artworkUri != null ? item.artworkUri : (item != null ? item.id : null);
-        android.graphics.Bitmap bmp = item != null ? item.artworkBitmap : null;
-        backdropHelper.update(key, bmp, radius, targetAlpha, settingsStore.isBackdropEnabled(), false);
+        if (item == null || !settingsStore.isBackdropEnabled()) {
+            activeBackdropGameId = null;
+            backdropHelper.update(null, null, radius, 0f, false, false);
+            return;
+        }
+        GameEntry game = findDisplayedGameById(item.id);
+        if (game == null) {
+            activeBackdropGameId = null;
+            backdropHelper.update(null, null, radius, 0f, false, false);
+            return;
+        }
+        activeBackdropGameId = game.id;
+        String bgKey = GameArtFetcher.cacheKeyFor(this, game, ArtworkSlot.BACKDROP);
+        if (bgKey == null) {
+            backdropHelper.update(null, null, radius, 0f, false, false);
+            return;
+        }
+        android.graphics.Bitmap cached = ImageArtCache.getCached(bgKey);
+        if (cached != null && !cached.isRecycled()) {
+            backdropHelper.update(bgKey, cached, radius, targetAlpha, true, false);
+            return;
+        }
+        backdropHelper.update(null, null, radius, 0f, false, false);
+        final String requestedGameId = game.id;
+        final String requestedKey = bgKey;
+        ArtPreloader.loadGameBackdrop(this, game, (g, k, bmp) -> {
+            if (isFinishing() || isDestroyed() || g == null) return;
+            if (!requestedGameId.equals(activeBackdropGameId)) return;
+            String currentKey = GameArtFetcher.cacheKeyFor(this, g, ArtworkSlot.BACKDROP);
+            if (!java.util.Objects.equals(requestedKey, currentKey) || !java.util.Objects.equals(k, currentKey)) {
+                return;
+            }
+            if (bmp == null || bmp.isRecycled() || k == null) {
+                backdropHelper.update(null, null, radius, 0f, false, false);
+            } else {
+                backdropHelper.update(k, bmp, radius, targetAlpha, settingsStore.isBackdropEnabled(), false);
+            }
+        });
     }
 
     private GameEntry findDisplayedGameById(String id) {

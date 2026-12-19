@@ -140,6 +140,19 @@
                     android:paddingBottom="7dp"
                     android:text="@string/crispy_filter_recent"
                     android:textAppearance="@style/TextAppearance.Crispy.RowTab" />
+                <TextView
+                    android:id="@+id/crispy_toggle_hacks"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:background="@drawable/crispy_filter_pill_bg"
+                    android:focusable="true"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:paddingTop="7dp"
+                    android:paddingBottom="7dp"
+                    android:visibility="gone"
+                    android:textAppearance="@style/TextAppearance.Crispy.RowTab" />
             </LinearLayout>
 
             <!-- Add folder action on right -->
@@ -172,13 +185,14 @@
             </LinearLayout>
         </RelativeLayout>
 
-        <!-- Vertical A-Z jump index (right edge, hidden when library is empty) -->
+        <!-- Fixed A-Z slots below the header, including unavailable letters -->
         <LinearLayout
             android:id="@+id/crispy_lib_az_index"
             android:layout_width="28dp"
-            android:layout_height="wrap_content"
+            android:layout_height="match_parent"
+            android:layout_below="@id/crispy_lib_header"
+            android:layout_marginTop="6dp"
             android:layout_alignParentEnd="true"
-            android:layout_centerVertical="true"
             android:gravity="center_horizontal"
             android:orientation="vertical"
             android:visibility="gone" />
@@ -212,7 +226,11 @@
 
                 <TextView
                     android:id="@+id/crispy_lib_hero_title"
-                    android:layout_width="wrap_content"
+                    android:autoSizeTextType="uniform"
+                    android:autoSizeMinTextSize="22sp"
+                    android:autoSizeMaxTextSize="40sp"
+                    android:autoSizeStepGranularity="1sp"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:gravity="center"

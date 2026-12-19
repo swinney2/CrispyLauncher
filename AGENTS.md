@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Instructions for coding agents (Claude Code, Codex, Gemini CLI, Antigravity, Cursor, Copilot, and others) working in **CrispyLauncher** — a standalone fork of [cleanyourtv-macdock](https://github.com/snowfluke/cleanyourtv-macdock) (MIT licence; keep `LICENSE` and credit CleanYourTV and macdock) being rebuilt into a Niagara-style Android TV launcher with a Lemuroid gaming hub for the **onn 4K Pro (Google TV)**.
+Instructions for coding agents (Claude Code, Codex, Gemini CLI, Antigravity, Cursor, Copilot, and others) working in **CrispyLauncher** — a standalone fork of [cleanyourtv-macdock](https://github.com/snowfluke/cleanyourtv-macdock) (MIT licence; keep `LICENSE` and credit CleanYourTV and macdock) being rebuilt into a Niagara-style Android TV launcher with a gaming hub with individual emulators per console for the **onn 4K Pro (Google TV)**.
 
 This fork will never be sent back upstream. Do not apply upstream's restrictions on `INTERNET` permission, blur, launcher source modifications, the 576 KB APK size gate, or adding new dependencies.
 
@@ -12,6 +12,7 @@ Everything defining CrispyLauncher's design and build order lives in `docs/crisp
 
 - **`docs/crispy/UI_UX_Implementation_Notes.md`** — the UI/UX specification and source of truth for layout, focus, navigation, and behaviour. **Where its frosted-glass rules override the original matte screenshots, follow the frosted-glass rules.**
 - **`docs/crispy/CrispyLauncher master plan.md`** — the locked-in decisions, gap list, and 9-phase build roadmap.
+- **`docs/crispy/CrispyLauncher_Visual_Overhaul_Plan.md`** — current visual review sequence and verification checklist. Use individual emulators per console. SNES uses Snes9x EX+, GBA uses GBA.emu, GB and GBC use GBC.emu, NES uses NES.emu, N64 uses M64Plus FZ and PSX uses DuckStation where installed. The existing LemuroidLauncher class tries standalone emulators first and retains an optional Lemuroid fallback. Verify installed handlers on the TV. Legacy emulator imagery does not define required apps.
 - **`docs/crispy/images/`**, **`docs/crispy/image_manifest.json`**, and **`docs/crispy/index.html`** — the 17 visual reference screenshots and offline gallery.
 
 Always read `AGENTS.md` and `docs/crispy/` before making changes. Work on one phase at a time and verify each phase on the real onn 4K Pro with the physical remote before moving to the next phase.
@@ -23,7 +24,7 @@ Always read `AGENTS.md` and `docs/crispy/` before making changes. Work on one ph
 - **`docs/crispy/` is the spec.** Follow `UI_UX_Implementation_Notes.md` and `CrispyLauncher master plan.md` for all screens, geometry, and behaviour. Where the frosted-glass rules override the matte screenshots, the frosted-glass rules win.
 - **Use Inter only.** Use Inter Regular and Inter Bold everywhere, replacing Outfit. Keep the same font size and weight across card labels.
 - **Use American English everywhere.** All UI labels, menus, settings, and messages use American English spelling (`Favorites`, `Favorite`, `Customize`, `Color`, `Center`, `Behavior`).
-- **Never use official app banners.** App cards use dark tiles with a centred white mark and the app name underneath in Inter. Brand marks (YouTube, Nuvio, Spotify, Audible) come from Simple Icons (CC0) tinted white, falling back to the app's own icon tinted white (never redrawn by hand). Lemuroid, generic, and console icons use thin/light white vector drawables on a 24×24 grid with consistent stroke weight matching reference 17 (`Nuvio and RetroArch icon refinements.png`).
+- **Never use official app banners.** App cards use dark tiles with a centred white mark and the app name underneath in Inter. Brand marks (YouTube, Nuvio, Spotify, Audible) come from Simple Icons (CC0) tinted white, falling back to the app's own icon tinted white (never redrawn by hand). Generic and console icons use thin/light white vector drawables on a 24×24 grid with consistent stroke weight matching reference 17 (`Nuvio and RetroArch icon refinements.png`).
 - **Keep one focus target at a time.** Only one D-pad focus target may be active at any moment. True focus is distinct from selected row or filter state. Use a crisp, opaque thin white focus outline (plus a tiny dot for the centred Home item). Modal dialogs, context menus, and popovers must trap focus and restore it to the exact prior item on Back. Never depend on mouse or touch input on TV.
 - **Never fake progress, resume, or voice search.**
   - Never invent playback progress bars or scrape private app data. Only show Continue Watching if real platform data (Watch Next / preview channels) is verified on the TV; otherwise hide it.

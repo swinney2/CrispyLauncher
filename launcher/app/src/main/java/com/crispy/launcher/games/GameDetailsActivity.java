@@ -34,6 +34,11 @@ public final class GameDetailsActivity extends Activity {
     private ImageView favIcon;
     private TextView favLabel;
     private TextView lastPlayedView;
+    private ImageView backdropImage;
+    private ImageView artPhoto;
+    private ImageView artView;
+    private SettingsPrefsStore settingsStore;
+    private String activeBackdropKey;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -51,17 +56,16 @@ public final class GameDetailsActivity extends Activity {
         }
 
         findViewById(R.id.crispy_details_backdrop).setBackgroundColor(game.platform.backdropTint);
-        ImageView backdropImage = findViewById(R.id.crispy_details_backdrop_image);
+        backdropImage = findViewById(R.id.crispy_details_backdrop_image);
         View artFrame = findViewById(R.id.crispy_details_art_frame);
-        ImageView artPhoto = findViewById(R.id.crispy_details_art_photo);
-        SettingsPrefsStore settingsStore = new SettingsPrefsStore(this);
+        artPhoto = findViewById(R.id.crispy_details_art_photo);
+        settingsStore = new SettingsPrefsStore(this);
         CrispyGlassSurface.applyPanel(artFrame, this, settingsStore, 16f);
 
         ImageButton btnBack = findViewById(R.id.crispy_details_back);
         TextView platformView = findViewById(R.id.crispy_details_platform);
-        ImageView artView = findViewById(R.id.crispy_details_art);
+        artView = findViewById(R.id.crispy_details_art);
         TextView titleView = findViewById(R.id.crispy_details_title);
-        TextView metaView = findViewById(R.id.crispy_details_meta);
         lastPlayedView = findViewById(R.id.crispy_details_last_played);
         View btnStart = findViewById(R.id.crispy_details_start);
         View btnFav = findViewById(R.id.crispy_details_favorite);
@@ -71,25 +75,8 @@ public final class GameDetailsActivity extends Activity {
         platformView.setText(game.platform.displayName);
         artView.setImageResource(game.platform.iconRes);
         titleView.setText(game.title);
-        metaView.setText(game.platform.displayName + " \u00B7 " + game.fileName);
-
-        ArtPreloader.loadGameArt(this, game, (g, artKey, bmp) -> {
-            if (bmp == null || bmp.isRecycled()) return;
-            float aspect = (float) bmp.getWidth() / Math.max(1, bmp.getHeight());
-            artPhoto.setScaleType(aspect < 1.05f ? ImageView.ScaleType.FIT_CENTER : ImageView.ScaleType.CENTER_CROP);
-            artPhoto.setImageBitmap(bmp);
-            artPhoto.setVisibility(View.VISIBLE);
-            artView.setVisibility(View.GONE);
-            if (settingsStore.isBackdropEnabled()) {
-                int radius = settingsStore.getBackdropBlur().radius;
-                float targetAlpha = Math.max(0.05f, Math.min(1f, settingsStore.getBackdropBrightness() / 100f));
-                BackdropBlurRenderer.render(artKey, bmp, radius, (k, blurred) -> {
-                    if (blurred == null || blurred.isRecycled()) return;
-                    backdropImage.setImageBitmap(blurred);
-                    backdropImage.animate().alpha(targetAlpha).setDuration(260L).start();
-                });
-            }
-        });
+        bindMetadata();
+        loadArtwork();
 
         btnBack.setOnClickListener(v -> finish());
         btnStart.setOnClickListener(v -> {
@@ -118,14 +105,86 @@ public final class GameDetailsActivity extends Activity {
         btnStart.post(btnStart::requestFocus);
     }
 
+    private final Runnable catalogRefresh = this::bindMetadata;
+
+    private void bindMetadata() {
+        if (game == null) return;
+        GameMetadata info = GameCatalog.find(game);
+        TextView meta = findViewById(R.id.crispy_details_meta);
+        meta.setText(info == null || info.summary().isEmpty() ? game.platform.displayName
+                : info.summary() + " · " + game.platform.displayName);
+        TextView description = findViewById(R.id.crispy_details_description);
+        description.setText(info == null ? "" : info.synopsis);
+        description.setVisibility(description.length() == 0 ? View.GONE : View.VISIBLE);
+    }
+
+    @Override protected void onPause() {
+        GameCatalog.remove(catalogRefresh);
+        super.onPause();
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
+        GameCatalog.observe(catalogRefresh);
+        bindMetadata();
         if (game != null) {
             GameEntry updated = findGame(game.id);
             if (updated != null) game = updated;
             refreshState();
+            loadArtwork();
         }
+    }
+
+    private void loadArtwork() {
+        if (game == null || artPhoto == null || artView == null || backdropImage == null) return;
+        final String requestedGameId = game.id;
+
+        artPhoto.setImageBitmap(null);
+        artPhoto.setVisibility(View.GONE);
+        artView.setVisibility(View.VISIBLE);
+
+        ArtPreloader.loadGameArt(this, game, (g, artKey, bmp) -> {
+            if (isFinishing() || isDestroyed() || g == null || !requestedGameId.equals(g.id)) return;
+            if (bmp == null || bmp.isRecycled()) {
+                artPhoto.setImageBitmap(null);
+                artPhoto.setVisibility(View.GONE);
+                artView.setVisibility(View.VISIBLE);
+                return;
+            }
+            artPhoto.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            artPhoto.setImageBitmap(bmp);
+            artPhoto.setVisibility(View.VISIBLE);
+            artView.setVisibility(View.GONE);
+        });
+
+        activeBackdropKey = null;
+        if (!settingsStore.isBackdropEnabled()) {
+            backdropImage.animate().cancel();
+            backdropImage.setAlpha(0f);
+            backdropImage.setImageBitmap(null);
+            return;
+        }
+        ArtPreloader.loadGameBackdrop(this, game, (g, bgKey, bmp) -> {
+            if (isFinishing() || isDestroyed() || g == null || !requestedGameId.equals(g.id)) return;
+            if (bmp == null || bmp.isRecycled() || bgKey == null) {
+                activeBackdropKey = null;
+                backdropImage.animate().cancel();
+                backdropImage.animate().alpha(0f).setDuration(200L).withEndAction(() -> {
+                    if (activeBackdropKey == null) backdropImage.setImageBitmap(null);
+                }).start();
+                return;
+            }
+            activeBackdropKey = bgKey;
+            int radius = settingsStore.getBackdropBlur().radius;
+            float targetAlpha = Math.max(0.05f, Math.min(1f, settingsStore.getBackdropBrightness() / 100f));
+            BackdropBlurRenderer.render(bgKey, bmp, radius, (k, blurred) -> {
+                if (isFinishing() || isDestroyed() || blurred == null || blurred.isRecycled()) return;
+                if (!bgKey.equals(activeBackdropKey)) return;
+                backdropImage.setImageBitmap(blurred);
+                backdropImage.animate().alpha(targetAlpha).setDuration(260L).start();
+            });
+        });
     }
 
     @Override

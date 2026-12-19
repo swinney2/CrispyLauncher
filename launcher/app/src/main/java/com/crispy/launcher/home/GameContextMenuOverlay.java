@@ -26,6 +26,7 @@ public final class GameContextMenuOverlay {
     public interface Callback {
         void onStartGame(GameEntry game);
         void onViewDetails(GameEntry game);
+        void onChangeArtwork(GameEntry game);
         void onToggleFavorite(GameEntry game);
         void onDismissed();
     }
@@ -57,6 +58,10 @@ public final class GameContextMenuOverlay {
     }
 
     public void show(GameEntry game, boolean isFavorite) {
+        show(game, isFavorite, false);
+    }
+
+    public void show(GameEntry game, boolean isFavorite, boolean focusArtworkRow) {
         if (game == null) return;
         dismissInternal(false);
         currentGame = game;
@@ -124,6 +129,11 @@ public final class GameContextMenuOverlay {
             dismiss();
             if (callback != null && g != null) callback.onViewDetails(g);
         });
+        View artworkRow = addActionRow(panel, R.drawable.ic_crispy_artwork, activity.getString(R.string.crispy_change_artwork), () -> {
+            GameEntry g = currentGame;
+            dismissInternal(false);
+            if (callback != null && g != null) callback.onChangeArtwork(g);
+        });
         View favRow = addActionRow(
                 panel,
                 isFavorite ? R.drawable.ic_crispy_star_filled : R.drawable.ic_crispy_star_outline,
@@ -137,6 +147,7 @@ public final class GameContextMenuOverlay {
 
         rows.add(startRow);
         rows.add(detailsRow);
+        rows.add(artworkRow);
         rows.add(favRow);
         wireFocusTrap(rows);
 
@@ -145,7 +156,8 @@ public final class GameContextMenuOverlay {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         overlayHost.setVisibility(View.VISIBLE);
         backgroundContent.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
-        startRow.post(startRow::requestFocus);
+        View initial = focusArtworkRow ? artworkRow : startRow;
+        initial.post(initial::requestFocus);
     }
 
     public void dismiss() {
