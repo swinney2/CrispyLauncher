@@ -60,6 +60,7 @@ public final class TaperedCarouselView extends View {
     private final RectF cardRect = new RectF();
     private final Rect iconBounds = new Rect();
     private final Rect artSrcRect = new Rect();
+    private final RectF artDstRect = new RectF();
     private final Path clipPath = new Path();
 
     private final int surfaceColor;
@@ -310,20 +311,43 @@ public final class TaperedCarouselView extends View {
         clipPath.addRoundRect(rect, radius, radius, Path.Direction.CW);
         canvas.clipPath(clipPath);
 
-        // Center-crop landscape artwork clearly inside the card (never blurred inside the card).
         float bmpAspect = (float) bmp.getWidth() / Math.max(1, bmp.getHeight());
         float rectAspect = rect.width() / Math.max(1f, rect.height());
-        if (bmpAspect > rectAspect) {
-            int cropW = Math.round(bmp.getHeight() * rectAspect);
-            int x0 = (bmp.getWidth() - cropW) / 2;
-            artSrcRect.set(x0, 0, x0 + cropW, bmp.getHeight());
-        } else {
-            int cropH = Math.round(bmp.getWidth() / rectAspect);
-            int y0 = (bmp.getHeight() - cropH) / 2;
-            artSrcRect.set(0, y0, bmp.getWidth(), y0 + cropH);
-        }
         artPaint.setAlpha(contentAlpha);
-        canvas.drawBitmap(bmp, artSrcRect, rect, artPaint);
+        if (item.artworkFitCenter) {
+            // Retro 4:3 / handheld game art: fit at true native aspect ratio inside a dark matte aperture
+            // so HUDs and title lettering are never destructively cropped.
+            cardFillPaint.setColor(0xFF0D0F12);
+            cardFillPaint.setAlpha(contentAlpha);
+            canvas.drawRect(rect, cardFillPaint);
+
+            artSrcRect.set(0, 0, bmp.getWidth(), bmp.getHeight());
+            float dstW;
+            float dstH;
+            if (bmpAspect > rectAspect) {
+                dstW = rect.width();
+                dstH = dstW / Math.max(0.01f, bmpAspect);
+            } else {
+                dstH = rect.height();
+                dstW = dstH * bmpAspect;
+            }
+            float left = rect.centerX() - dstW * 0.5f;
+            float top = rect.centerY() - dstH * 0.5f;
+            artDstRect.set(left, top, left + dstW, top + dstH);
+            canvas.drawBitmap(bmp, artSrcRect, artDstRect, artPaint);
+        } else {
+            // 16:9 TV/movie posters: center-crop full-bleed inside the card.
+            if (bmpAspect > rectAspect) {
+                int cropW = Math.round(bmp.getHeight() * rectAspect);
+                int x0 = (bmp.getWidth() - cropW) / 2;
+                artSrcRect.set(x0, 0, x0 + cropW, bmp.getHeight());
+            } else {
+                int cropH = Math.round(bmp.getWidth() / rectAspect);
+                int y0 = (bmp.getHeight() - cropH) / 2;
+                artSrcRect.set(0, y0, bmp.getWidth(), y0 + cropH);
+            }
+            canvas.drawBitmap(bmp, artSrcRect, rect, artPaint);
+        }
 
         // Local bottom text scrim for guaranteed contrast over bright artwork.
         float scrimTop = rect.top + rect.height() * 0.48f;

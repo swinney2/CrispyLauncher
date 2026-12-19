@@ -10,6 +10,11 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.crispy.launcher.apps.AppPrefsStore;
+import com.crispy.launcher.home.CrispyGlassSurface;
+import com.crispy.launcher.media.BackdropBlurRenderer;
+import com.crispy.launcher.media.GameArtFetcher;
+import com.crispy.launcher.media.ImageArtCache;
+import com.crispy.launcher.settings.SettingsPrefsStore;
 import com.gathin.tvhome.R;
 
 /**
@@ -47,6 +52,12 @@ public final class GameDetailsActivity extends Activity {
         }
 
         findViewById(R.id.crispy_details_backdrop).setBackgroundColor(game.platform.backdropTint);
+        ImageView backdropImage = findViewById(R.id.crispy_details_backdrop_image);
+        View artFrame = findViewById(R.id.crispy_details_art_frame);
+        ImageView artPhoto = findViewById(R.id.crispy_details_art_photo);
+        SettingsPrefsStore settingsStore = new SettingsPrefsStore(this);
+        CrispyGlassSurface.applyPanel(artFrame, this, settingsStore, 16f);
+
         ImageButton btnBack = findViewById(R.id.crispy_details_back);
         TextView platformView = findViewById(R.id.crispy_details_platform);
         ImageView artView = findViewById(R.id.crispy_details_art);
@@ -62,6 +73,25 @@ public final class GameDetailsActivity extends Activity {
         artView.setImageResource(game.platform.iconRes);
         titleView.setText(game.title);
         metaView.setText(game.platform.displayName + " \u00B7 " + game.fileName);
+
+        String artUrl = GameArtFetcher.snapshotUrlFor(game);
+        if (artUrl != null) {
+            ImageArtCache.load(this, artUrl, (uri, bmp) -> {
+                if (bmp == null || bmp.isRecycled()) return;
+                artPhoto.setImageBitmap(bmp);
+                artPhoto.setVisibility(View.VISIBLE);
+                artView.setVisibility(View.GONE);
+                if (settingsStore.isBackdropEnabled()) {
+                    int radius = settingsStore.getBackdropBlur().radius;
+                    float targetAlpha = Math.max(0.05f, Math.min(1f, settingsStore.getBackdropBrightness() / 100f));
+                    BackdropBlurRenderer.render(artUrl, bmp, radius, (k, blurred) -> {
+                        if (blurred == null || blurred.isRecycled()) return;
+                        backdropImage.setImageBitmap(blurred);
+                        backdropImage.animate().alpha(targetAlpha).setDuration(260L).start();
+                    });
+                }
+            });
+        }
 
         btnBack.setOnClickListener(v -> finish());
         btnStart.setOnClickListener(v -> {

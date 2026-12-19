@@ -30,9 +30,9 @@ import com.crispy.launcher.games.GameEntry;
 import com.crispy.launcher.games.GameLibraryStore;
 import com.crispy.launcher.games.LemuroidLauncher;
 import com.crispy.launcher.games.RelativeTime;
-import com.crispy.launcher.media.BackdropBlurRenderer;
 import com.crispy.launcher.media.ContinueWatchingItem;
 import com.crispy.launcher.media.ContinueWatchingRepository;
+import com.crispy.launcher.media.GameArtFetcher;
 import com.crispy.launcher.media.ImageArtCache;
 import com.crispy.launcher.search.CrispySearchActivity;
 import com.crispy.launcher.settings.CrispySettingsActivity;
@@ -67,7 +67,7 @@ public final class CrispyHomeController {
     private final GameLibraryStore gameStore;
     private final SettingsPrefsStore settingsStore;
     private final View backdropTint;
-    private final ImageView backdropImage;
+    private final CrossfadeBackdropHelper backdropHelper;
     private final ViewGroup mainContent;
     private final TextView headerClock;
     private final ImageButton btnSearch;
@@ -84,7 +84,6 @@ public final class CrispyHomeController {
     private final WifiQuickPanelOverlay wifiQuickPanel;
     private final BackdropCustomizeOverlay backdropOverlay;
     private final RomScanOverlay romScanOverlay;
-    private String pendingBackdropKey = "";
 
     private final Typeface interRegular;
     private final Typeface interBold;
@@ -120,7 +119,9 @@ public final class CrispyHomeController {
         activity.setContentView(R.layout.activity_crispy_home);
 
         backdropTint = activity.findViewById(R.id.crispy_backdrop_tint);
-        backdropImage = activity.findViewById(R.id.crispy_backdrop_image);
+        ImageView backdropImageBack = activity.findViewById(R.id.crispy_backdrop_image_back);
+        ImageView backdropImageFront = activity.findViewById(R.id.crispy_backdrop_image);
+        backdropHelper = new CrossfadeBackdropHelper(backdropImageBack, backdropImageFront);
         mainContent = activity.findViewById(R.id.crispy_content);
         headerClock = activity.findViewById(R.id.crispy_header_clock);
         btnSearch = activity.findViewById(R.id.crispy_btn_search);
@@ -224,7 +225,7 @@ public final class CrispyHomeController {
                     @Override
                     public void onAppearanceChanged() {
                         applyAppearanceSettings();
-                        updateHeroAndBackdrop(carousel.getSelectedItem());
+                        updateHeroAndBackdrop(carousel.getSelectedItem(), true);
                     }
 
                     @Override
@@ -394,6 +395,11 @@ public final class CrispyHomeController {
                         if (carousel.getSelectedItem() == hi) {
                             updateHeroAndBackdrop(hi);
                         }
+                    } else if (activeRow == HomeRow.APPS) {
+                        HomeItem focused = carousel.getSelectedItem();
+                        if (focused != null && "com.nuvio.tv".equals(focused.packageName)) {
+                            updateHeroAndBackdrop(focused);
+                        }
                     }
                 });
             }
@@ -446,17 +452,40 @@ public final class CrispyHomeController {
         long now = System.currentTimeMillis();
         for (GameEntry g : recent) {
             String subtitle = g.platform.displayName + " \u00B7 " + RelativeTime.formatLastPlayed(g.lastPlayedMs, now);
-            out.add(new HomeItem(
-                    g.id,
-                    HomeItem.Kind.GAME,
-                    g.title,
-                    subtitle,
-                    null,
-                    activity.getDrawable(g.platform.iconRes),
-                    g.platform.backdropTint
-            ));
+            out.add(buildGameHomeItem(g, subtitle, HomeRow.CONTINUE_PLAYING));
         }
         return out;
+    }
+
+    private HomeItem buildGameHomeItem(GameEntry g, String subtitle, HomeRow targetRow) {
+        String artUrl = GameArtFetcher.snapshotUrlFor(g);
+        android.graphics.Bitmap cached = ImageArtCache.getCached(artUrl);
+        HomeItem hi = new HomeItem(
+                g.id,
+                HomeItem.Kind.GAME,
+                g.title,
+                subtitle,
+                null,
+                activity.getDrawable(g.platform.iconRes),
+                g.platform.backdropTint,
+                artUrl,
+                cached,
+                true,
+                -1f,
+                null
+        );
+        if (cached == null && artUrl != null) {
+            ImageArtCache.load(activity, artUrl, (uri, bmp) -> {
+                hi.artworkBitmap = bmp;
+                if (activeRow == targetRow) {
+                    carousel.notifyArtworkUpdated();
+                    if (carousel.getSelectedItem() == hi) {
+                        updateHeroAndBackdrop(hi);
+                    }
+                }
+            });
+        }
+        return hi;
     }
 
     private List<HomeItem> buildMixedFavoriteItems() {
@@ -485,15 +514,7 @@ public final class CrispyHomeController {
                     String subtitle = g.lastPlayedMs > 0L
                             ? g.platform.displayName + " \u00B7 " + RelativeTime.formatLastPlayed(g.lastPlayedMs, now)
                             : g.platform.displayName + " \u00B7 Favorite";
-                    mixed.add(new HomeItem(
-                            g.id,
-                            HomeItem.Kind.GAME,
-                            g.title,
-                            subtitle,
-                            null,
-                            activity.getDrawable(g.platform.iconRes),
-                            g.platform.backdropTint
-                    ));
+                    mixed.add(buildGameHomeItem(g, subtitle, HomeRow.FAVOURITES));
                 }
             }
         }
@@ -828,38 +849,77 @@ public final class CrispyHomeController {
     }
 
     private void updateHeroAndBackdrop(HomeItem item) {
+        updateHeroAndBackdrop(item, false);
+    }
+
+    private void updateHeroAndBackdrop(HomeItem item, boolean immediateBackdrop) {
         if (item == null) {
             heroTitle.setText(activeRow.label);
             heroSubtitle.setText(activeRow.emptyHint);
             animateBackdropColor(defaultBackdropColor);
+            backdropHelper.update(null, null, 1, 0f, false, immediateBackdrop);
             return;
         }
         // For console cards, show full platform name in hero (e.g. "Super Nintendo") while card shows shortLabel ("SNES").
         String heroName = (item.kind == HomeItem.Kind.CONSOLE && item.packageName != null)
                 ? item.packageName
                 : item.title;
+        String subtitleText = carousel.isReorderMode() ? REORDER_HINT : item.subtitle;
+
+        // Live Nuvio backdrop & truthful subtitle on Apps row (Screen 01)
+        String artKey = item.artworkUri != null ? item.artworkUri : item.id;
+        android.graphics.Bitmap artBmp = item.artworkBitmap;
+        if (item.kind == HomeItem.Kind.APP && "com.nuvio.tv".equals(item.packageName)) {
+            HomeItem topNuvio = findTopNuvioContinueWatching();
+            if (topNuvio != null) {
+                if (!carousel.isReorderMode()) {
+                    String sub = topNuvio.subtitle;
+                    if (sub != null && !sub.isEmpty() && !sub.equalsIgnoreCase("Nuvio")) {
+                        subtitleText = "Continue Watching \u00B7 " + topNuvio.title + " \u00B7 " + sub;
+                    } else {
+                        subtitleText = "Continue Watching \u00B7 " + topNuvio.title;
+                    }
+                }
+                if (topNuvio.artworkBitmap != null && !topNuvio.artworkBitmap.isRecycled()) {
+                    artKey = topNuvio.artworkUri != null ? topNuvio.artworkUri : topNuvio.id;
+                    artBmp = topNuvio.artworkBitmap;
+                }
+            }
+        } else if (item.kind == HomeItem.Kind.CONSOLE) {
+            // For consoles on Games row, use cached last-played game artwork if available (zero extra network calls on focus)
+            ConsolePlatform cp = ConsolePlatform.fromId(item.id);
+            if (cp != null) {
+                GameEntry lastPlayed = gameStore.getLastPlayedForPlatform(cp);
+                if (lastPlayed != null) {
+                    String lpUrl = GameArtFetcher.snapshotUrlFor(lastPlayed);
+                    android.graphics.Bitmap cached = ImageArtCache.getCached(lpUrl);
+                    if (cached != null && !cached.isRecycled()) {
+                        artKey = lpUrl;
+                        artBmp = cached;
+                    }
+                }
+            }
+        }
+
         heroTitle.setText(heroName);
-        heroSubtitle.setText(carousel.isReorderMode() ? REORDER_HINT : item.subtitle);
+        heroSubtitle.setText(subtitleText);
         animateBackdropColor(settingsStore.isBackdropEnabled() ? item.backdropTintColor : defaultBackdropColor);
-        updateBackdropArtwork(item);
+        updateBackdropArtwork(artKey, artBmp, immediateBackdrop);
     }
 
-    private void updateBackdropArtwork(HomeItem item) {
-        if (item == null || !settingsStore.isBackdropEnabled()
-                || item.artworkBitmap == null || item.artworkBitmap.isRecycled()) {
-            pendingBackdropKey = "";
-            backdropImage.animate().alpha(0f).setDuration(BACKDROP_FADE_MS).start();
-            return;
+    private HomeItem findTopNuvioContinueWatching() {
+        List<HomeItem> watching = rowData.get(HomeRow.CONTINUE_WATCHING);
+        if (watching == null || watching.isEmpty()) return null;
+        for (HomeItem hi : watching) {
+            if ("com.nuvio.tv".equals(hi.packageName)) return hi;
         }
+        return watching.get(0);
+    }
+
+    private void updateBackdropArtwork(String artKey, android.graphics.Bitmap artBmp, boolean immediate) {
         int radius = settingsStore.getBackdropBlur().radius;
         float targetAlpha = Math.max(0.05f, Math.min(1f, settingsStore.getBackdropBrightness() / 100f));
-        String expectedKey = (item.artworkUri != null ? item.artworkUri : item.id) + "@r" + radius;
-        pendingBackdropKey = expectedKey;
-        BackdropBlurRenderer.render(item.artworkUri, item.artworkBitmap, radius, (key, blurred) -> {
-            if (!expectedKey.equals(pendingBackdropKey)) return;
-            backdropImage.setImageBitmap(blurred);
-            backdropImage.animate().alpha(targetAlpha).setDuration(BACKDROP_FADE_MS).start();
-        });
+        backdropHelper.update(artKey, artBmp, radius, targetAlpha, settingsStore.isBackdropEnabled(), immediate);
     }
 
     private void animateBackdropColor(int targetColor) {

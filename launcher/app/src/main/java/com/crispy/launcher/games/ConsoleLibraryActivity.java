@@ -25,9 +25,14 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.crispy.launcher.apps.AppPrefsStore;
+import com.crispy.launcher.home.CrispyGlassSurface;
+import com.crispy.launcher.home.CrossfadeBackdropHelper;
 import com.crispy.launcher.home.GameContextMenuOverlay;
 import com.crispy.launcher.home.HomeItem;
 import com.crispy.launcher.home.TaperedCarouselView;
+import com.crispy.launcher.media.GameArtFetcher;
+import com.crispy.launcher.media.ImageArtCache;
+import com.crispy.launcher.settings.SettingsPrefsStore;
 import com.gathin.tvhome.R;
 
 import java.io.File;
@@ -56,6 +61,8 @@ public final class ConsoleLibraryActivity extends Activity {
     private ConsolePlatform platform;
     private GameLibraryStore libraryStore;
     private AppPrefsStore appPrefs;
+    private SettingsPrefsStore settingsStore;
+    private CrossfadeBackdropHelper backdropHelper;
 
     private View backdropView;
     private ViewGroup mainContent;
@@ -97,6 +104,7 @@ public final class ConsoleLibraryActivity extends Activity {
 
         libraryStore = new GameLibraryStore(this);
         appPrefs = new AppPrefsStore(this);
+        settingsStore = new SettingsPrefsStore(this);
 
         dp = getResources().getDisplayMetrics().density;
         interRegular = getResources().getFont(R.font.inter_regular);
@@ -106,6 +114,9 @@ public final class ConsoleLibraryActivity extends Activity {
         colorTextMuted = getResources().getColor(R.color.crispy_color_text_muted, null);
 
         backdropView = findViewById(R.id.crispy_lib_backdrop);
+        backdropHelper = new CrossfadeBackdropHelper(
+                findViewById(R.id.crispy_lib_backdrop_back),
+                findViewById(R.id.crispy_lib_backdrop_front));
         mainContent = findViewById(R.id.crispy_lib_content);
         btnBack = findViewById(R.id.crispy_lib_back);
         ImageView consoleIcon = findViewById(R.id.crispy_lib_console_icon);
@@ -124,6 +135,10 @@ public final class ConsoleLibraryActivity extends Activity {
         overlayHost = findViewById(R.id.crispy_lib_overlay);
 
         backdropView.setBackgroundColor(platform.backdropTint);
+        float surfaceFraction = settingsStore.isFrostedGlassEnabled()
+                ? (0.25f + 0.75f * (settingsStore.getSurfaceOpacity() / 100f))
+                : 1f;
+        carousel.setSurfaceOpacityFraction(surfaceFraction);
         consoleIcon.setImageResource(platform.iconRes);
         consoleName.setText(platform.displayName);
 
@@ -347,7 +362,32 @@ public final class ConsoleLibraryActivity extends Activity {
                     ? consoleDrawable.getConstantState().newDrawable(getResources()).mutate()
                     : consoleDrawable;
             String subtitle = platform.displayName + " \u00B7 " + g.fileName;
-            items.add(new HomeItem(g.id, HomeItem.Kind.APP, g.title, subtitle, null, iconCopy, platform.backdropTint));
+            String artUrl = GameArtFetcher.snapshotUrlFor(g);
+            android.graphics.Bitmap cachedArt = ImageArtCache.getCached(artUrl);
+            HomeItem hi = new HomeItem(
+                    g.id,
+                    HomeItem.Kind.GAME,
+                    g.title,
+                    subtitle,
+                    null,
+                    iconCopy,
+                    platform.backdropTint,
+                    artUrl,
+                    cachedArt,
+                    true,
+                    -1f,
+                    null
+            );
+            items.add(hi);
+            if (cachedArt == null && artUrl != null) {
+                ImageArtCache.load(this, artUrl, (uri, bmp) -> {
+                    hi.artworkBitmap = bmp;
+                    carousel.notifyArtworkUpdated();
+                    if (carousel.getSelectedItem() == hi) {
+                        updateLibraryBackdrop(hi);
+                    }
+                });
+            }
         }
 
         int prevIdx = carousel.getSelectedIndex();
@@ -444,6 +484,16 @@ public final class ConsoleLibraryActivity extends Activity {
         heroTitle.setText(item.title);
         heroSubtitle.setText(item.subtitle);
         updateAzHighlight(item);
+        updateLibraryBackdrop(item);
+    }
+
+    private void updateLibraryBackdrop(HomeItem item) {
+        if (backdropHelper == null) return;
+        int radius = settingsStore.getBackdropBlur().radius;
+        float targetAlpha = Math.max(0.05f, Math.min(1f, settingsStore.getBackdropBrightness() / 100f));
+        String key = item != null && item.artworkUri != null ? item.artworkUri : (item != null ? item.id : null);
+        android.graphics.Bitmap bmp = item != null ? item.artworkBitmap : null;
+        backdropHelper.update(key, bmp, radius, targetAlpha, settingsStore.isBackdropEnabled(), false);
     }
 
     private GameEntry findDisplayedGameById(String id) {
@@ -792,7 +842,7 @@ public final class ConsoleLibraryActivity extends Activity {
     private LinearLayout buildModalPanel(int widthDp) {
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackgroundResource(R.drawable.crispy_modal_panel_bg);
+        CrispyGlassSurface.applyPanel(panel, this, settingsStore, 16f);
         int pad = Math.round(22f * dp);
         panel.setPadding(pad, pad, pad, pad);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(

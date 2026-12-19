@@ -27,6 +27,8 @@ public final class HomeItem {
     public final int backdropTintColor;
     public final String artworkUri;
     public Bitmap artworkBitmap;
+    /** True for 4:3 / handheld game snaps (fit inside dark matte aperture); false for 16:9 posters (center-crop). */
+    public final boolean artworkFitCenter;
     /** Verified playback progress (0..1), or -1f when unavailable (never faked). */
     public final float progressFraction;
     public final String intentUri;
@@ -40,7 +42,7 @@ public final class HomeItem {
             Drawable icon,
             int backdropTintColor
     ) {
-        this(id, kind, title, subtitle, packageName, icon, backdropTintColor, null, null, -1f, null);
+        this(id, kind, title, subtitle, packageName, icon, backdropTintColor, null, null, false, -1f, null);
     }
 
     public HomeItem(
@@ -56,6 +58,23 @@ public final class HomeItem {
             float progressFraction,
             String intentUri
     ) {
+        this(id, kind, title, subtitle, packageName, icon, backdropTintColor, artworkUri, artworkBitmap, false, progressFraction, intentUri);
+    }
+
+    public HomeItem(
+            String id,
+            Kind kind,
+            String title,
+            String subtitle,
+            String packageName,
+            Drawable icon,
+            int backdropTintColor,
+            String artworkUri,
+            Bitmap artworkBitmap,
+            boolean artworkFitCenter,
+            float progressFraction,
+            String intentUri
+    ) {
         this.id = id;
         this.kind = kind;
         this.title = title;
@@ -65,6 +84,7 @@ public final class HomeItem {
         this.backdropTintColor = backdropTintColor;
         this.artworkUri = artworkUri;
         this.artworkBitmap = artworkBitmap;
+        this.artworkFitCenter = artworkFitCenter;
         this.progressFraction = progressFraction;
         this.intentUri = intentUri;
     }

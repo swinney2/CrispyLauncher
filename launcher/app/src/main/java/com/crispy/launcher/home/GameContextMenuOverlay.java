@@ -69,7 +69,7 @@ public final class GameContextMenuOverlay {
 
         LinearLayout panel = new LinearLayout(activity);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackgroundResource(R.drawable.crispy_modal_panel_bg);
+        CrispyGlassSurface.applyPanel(panel, activity, new com.crispy.launcher.settings.SettingsPrefsStore(activity), 16f);
         int pad = Math.round(16f * dp);
         panel.setPadding(pad, pad, pad, Math.round(12f * dp));
         FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(

@@ -20,6 +20,7 @@ import com.crispy.launcher.games.GameEntry;
 import com.crispy.launcher.games.GameLibraryStore;
 import com.crispy.launcher.games.RomScanner;
 import com.crispy.launcher.games.RomStorageDiscovery;
+import com.crispy.launcher.settings.SettingsPrefsStore;
 import com.gathin.tvhome.R;
 
 import java.io.File;
@@ -89,7 +90,7 @@ public final class RomScanOverlay {
         LinearLayout panel = new LinearLayout(activity);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setGravity(Gravity.CENTER_HORIZONTAL);
-        panel.setBackgroundResource(R.drawable.crispy_modal_panel_bg);
+        CrispyGlassSurface.applyPanel(panel, activity, new SettingsPrefsStore(activity), 16f);
         int pad = Math.round(22f * dp);
         panel.setPadding(pad, pad, pad, pad);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(

@@ -18,6 +18,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.crispy.launcher.apps.AppPrefsStore;
+import com.crispy.launcher.home.CrispyGlassSurface;
 import com.crispy.launcher.home.HomeRow;
 import com.gathin.tvhome.R;
 
@@ -153,14 +154,14 @@ public final class CrispySettingsActivity extends Activity {
 
         leftNav = new LinearLayout(this);
         leftNav.setOrientation(LinearLayout.VERTICAL);
-        leftNav.setBackgroundResource(R.drawable.crispy_modal_panel_bg);
+        CrispyGlassSurface.applyPanel(leftNav, this, settingsStore, 16f);
         int navPad = Math.round(14f * dp);
         leftNav.setPadding(navPad, navPad, navPad, navPad);
         body.addView(leftNav, new LinearLayout.LayoutParams(Math.round(250f * dp), ViewGroup.LayoutParams.MATCH_PARENT));
 
         LinearLayout rightPane = new LinearLayout(this);
         rightPane.setOrientation(LinearLayout.VERTICAL);
-        rightPane.setBackgroundResource(R.drawable.crispy_modal_panel_bg);
+        CrispyGlassSurface.applyPanel(rightPane, this, settingsStore, 16f);
         int rightPad = Math.round(24f * dp);
         rightPane.setPadding(rightPad, Math.round(20f * dp), rightPad, Math.round(20f * dp));
         LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);

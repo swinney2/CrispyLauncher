@@ -11,6 +11,14 @@
         android:layout_height="match_parent"
         android:background="@color/crispy_color_bg" />
 
+    <ImageView
+        android:id="@+id/crispy_details_backdrop_image"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:alpha="0"
+        android:contentDescription="@null"
+        android:scaleType="centerCrop" />
+
     <View
         android:layout_width="match_parent"
         android:layout_height="match_parent"
@@ -127,10 +135,21 @@
             android:paddingBottom="20dp">
 
             <FrameLayout
+                android:id="@+id/crispy_details_art_frame"
                 android:layout_width="0dp"
                 android:layout_height="220dp"
                 android:layout_weight="1"
-                android:background="@drawable/crispy_card_matte_bg">
+                android:background="@drawable/crispy_card_matte_bg"
+                android:clipToOutline="true">
+
+                <ImageView
+                    android:id="@+id/crispy_details_art_photo"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:contentDescription="@null"
+                    android:padding="10dp"
+                    android:scaleType="fitCenter"
+                    android:visibility="gone" />
 
                 <ImageView
                     android:id="@+id/crispy_details_art"

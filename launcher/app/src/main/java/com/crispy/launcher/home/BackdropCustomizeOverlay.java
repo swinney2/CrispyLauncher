@@ -102,7 +102,7 @@ public final class BackdropCustomizeOverlay {
 
         LinearLayout panel = new LinearLayout(activity);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackgroundResource(R.drawable.crispy_modal_panel_bg);
+        CrispyGlassSurface.applyPanel(panel, activity, settings, 16f);
         int pad = Math.round(18f * dp);
         panel.setPadding(pad, Math.round(16f * dp), pad, Math.round(14f * dp));
         FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(

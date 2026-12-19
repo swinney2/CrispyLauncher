@@ -60,6 +60,8 @@ public final class AppContextMenuOverlay {
 
         currentItem = item;
         rootView = LayoutInflater.from(activity).inflate(R.layout.overlay_app_context_menu, overlayHost, false);
+        View panel = rootView.findViewById(R.id.crispy_app_menu_panel);
+        CrispyGlassSurface.applyPanel(panel, activity, new com.crispy.launcher.settings.SettingsPrefsStore(activity), 16f);
         overlayHost.removeAllViews();
         overlayHost.addView(rootView);
         overlayHost.setVisibility(View.VISIBLE);

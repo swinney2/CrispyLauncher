@@ -24,6 +24,7 @@ import com.crispy.launcher.apps.AppPrefsStore;
 import com.crispy.launcher.games.GameEntry;
 import com.crispy.launcher.games.GameLibraryStore;
 import com.crispy.launcher.games.LemuroidLauncher;
+import com.crispy.launcher.home.CrispyGlassSurface;
 import com.crispy.launcher.home.HomeItem;
 import com.gathin.tvhome.R;
 
@@ -109,7 +110,7 @@ public final class CrispySearchActivity extends Activity {
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setBackgroundResource(R.drawable.crispy_modal_panel_bg);
+        CrispyGlassSurface.applyPanel(bar, this, new com.crispy.launcher.settings.SettingsPrefsStore(this), 14f);
         bar.setPadding(Math.round(16f * dp), Math.round(6f * dp), Math.round(16f * dp), Math.round(6f * dp));
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, Math.round(52f * dp));
@@ -140,7 +141,7 @@ public final class CrispySearchActivity extends Activity {
         // Results panel
         LinearLayout resultsPanel = new LinearLayout(this);
         resultsPanel.setOrientation(LinearLayout.VERTICAL);
-        resultsPanel.setBackgroundResource(R.drawable.crispy_modal_panel_bg);
+        CrispyGlassSurface.applyPanel(resultsPanel, this, new com.crispy.launcher.settings.SettingsPrefsStore(this), 16f);
         int rPad = Math.round(18f * dp);
         resultsPanel.setPadding(rPad, rPad, rPad, rPad);
         LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
