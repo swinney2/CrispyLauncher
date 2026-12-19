@@ -13,11 +13,12 @@ import java.io.File;
 
 /**
  * Direct per-console standalone emulator launcher:
- * - SNES: Snes9x EX+ (com.explusalpha.Snes9xPlus)
- * - GBA:  GBA.emu (com.explusalpha.GbaEmu)
- * - NES:  NES.emu (com.explusalpha.NesEmu)
- * - N64:  M64Plus FZ (org.mupen64plusae.v3.alpha / fzurita / fzurita.pro)
- * - PSX:  DuckStation (com.github.stenzek.duckstation)
+ * - SNES:   Snes9x EX+ (com.explusalpha.Snes9xPlus)
+ * - GBA:    GBA.emu (com.explusalpha.GbaEmu)
+ * - GB/GBC: GBC.emu (com.explusalpha.GbcEmu)
+ * - NES:    NES.emu (com.explusalpha.NesEmu)
+ * - N64:    M64Plus FZ (org.mupen64plusae.v3.alpha / fzurita / fzurita.pro)
+ * - PSX:    DuckStation (com.github.stenzek.duckstation)
  * Falls back to Lemuroid if installed and no standalone emulator matches.
  */
 public final class LemuroidLauncher {
@@ -78,8 +79,14 @@ public final class LemuroidLauncher {
         switch (game.platform) {
             case SNES:
                 return buildEmuExIntent(context, "com.explusalpha.Snes9xPlus", romUri);
-            case GBA:
+            case GBA: {
+                String ext = ConsolePlatform.extensionOf(
+                        game.fileName != null && !game.fileName.isEmpty() ? game.fileName : game.romPath);
+                if ("gb".equals(ext) || "gbc".equals(ext)) {
+                    return buildEmuExIntent(context, "com.explusalpha.GbcEmu", romUri);
+                }
                 return buildEmuExIntent(context, "com.explusalpha.GbaEmu", romUri);
+            }
             case NES:
                 return buildEmuExIntent(context, "com.explusalpha.NesEmu", romUri);
             case N64:
