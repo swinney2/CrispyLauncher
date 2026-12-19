@@ -77,15 +77,31 @@ public final class GameContextMenuOverlay {
         scrim.setClickable(true);
         scrim.setOnClickListener(v -> dismiss());
 
+        FrameLayout panelHost = new FrameLayout(activity);
+        CrispyGlassSurface.applyPanel(panelHost, activity, new com.crispy.launcher.settings.SettingsPrefsStore(activity), glassLightSource);
+        final float panelRadiusPx = activity.getResources().getDimension(R.dimen.crispy_radius_panel);
+        panelHost.setClipToOutline(true);
+        panelHost.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override
+            public void getOutline(View view, android.graphics.Outline outline) {
+                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), panelRadiusPx);
+            }
+        });
+        OneLightGlowLayerView menuGlow = new OneLightGlowLayerView(activity);
+        panelHost.addView(menuGlow, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
         LinearLayout panel = new LinearLayout(activity);
         panel.setOrientation(LinearLayout.VERTICAL);
-        CrispyGlassSurface.applyPanel(panel, activity, new com.crispy.launcher.settings.SettingsPrefsStore(activity), glassLightSource);
         int pad = Math.round(16f * dp);
         panel.setPadding(pad, pad, pad, Math.round(12f * dp));
+        panelHost.addView(panel, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
         FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(
                 Math.round(350f * dp), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL | Gravity.TOP);
         plp.topMargin = Math.round(36f * dp);
-        scrim.addView(panel, plp);
+        scrim.addView(panelHost, plp);
 
         // Header: console icon + game title + platform subtitle
         LinearLayout header = new LinearLayout(activity);
@@ -154,6 +170,16 @@ public final class GameContextMenuOverlay {
         rows.add(detailsRow);
         rows.add(artworkRow);
         rows.add(favRow);
+        final int menuColor = (game.platform != null && game.platform.glowColor != 0)
+                ? game.platform.glowColor : 0xFFE8EEF7;
+        for (View row : rows) {
+            row.setBackground(null);
+            row.setOnFocusChangeListener((v, hasFocus) -> {
+                if (hasFocus) {
+                    menuGlow.focusOn(v, OneLightGlowDrawable.Preset.MENU, menuColor);
+                }
+            });
+        }
         wireFocusTrap(rows);
 
         overlayHost.removeAllViews();
@@ -184,11 +210,7 @@ public final class GameContextMenuOverlay {
         row.setId(View.generateViewId());
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        OneLightGlowDrawable glow = new OneLightGlowDrawable(OneLightGlowDrawable.Preset.MENU);
-        if (currentGame != null && currentGame.platform != null) {
-            glow.setLightColor(currentGame.platform.glowColor);
-        }
-        row.setBackground(glow);
+        row.setBackground(null);
         row.setFocusable(true);
         row.setClickable(true);
         row.setPadding(Math.round(12f * dp), 0, Math.round(12f * dp), 0);

@@ -32,6 +32,12 @@
         android:alpha="0"
         android:visibility="invisible" />
 
+    <!-- Unclipped seamless glow behind focused tabs and header icons -->
+    <com.crispy.launcher.home.OneLightGlowLayerView
+        android:id="@+id/crispy_one_light_glow"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
     <!-- Safe-area content container -->
     <RelativeLayout
         android:id="@+id/crispy_content"

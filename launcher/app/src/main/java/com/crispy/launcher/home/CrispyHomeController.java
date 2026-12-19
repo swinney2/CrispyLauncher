@@ -76,6 +76,7 @@ public final class CrispyHomeController {
     private boolean ribbonShown = false;
     private final GlassLightSource glassLightSource = new GlassLightSource();
     private final ViewGroup mainContent;
+    private final OneLightGlowLayerView oneLightGlow;
     private final TextView headerClock;
     private final ImageButton btnSearch;
     private final ImageButton btnWifi;
@@ -135,6 +136,7 @@ public final class CrispyHomeController {
         lightRibbon.setFailureListener(this::onRibbonFailed);
         glassLightSource.updateSettings(settingsStore);
         mainContent = activity.findViewById(R.id.crispy_content);
+        oneLightGlow = activity.findViewById(R.id.crispy_one_light_glow);
         headerClock = activity.findViewById(R.id.crispy_header_clock);
         btnSearch = activity.findViewById(R.id.crispy_btn_search);
         btnWifi = activity.findViewById(R.id.crispy_btn_wifi);
@@ -729,27 +731,18 @@ public final class CrispyHomeController {
         HomeRow[] rows = visibleRows.toArray(new HomeRow[0]);
         for (int i = 0; i < rows.length; i++) {
             final HomeRow row = rows[i];
-            if (i > 0) {
-                TextView dot = new TextView(activity);
-                dot.setText("\u00B7");
-                dot.setTypeface(interRegular);
-                dot.setTextSize(15f);
-                dot.setTextColor(colorTextMuted);
-                dot.setFocusable(false);
-                LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-                dlp.setMargins(dotMargin, 0, dotMargin, 0);
-                rowSwitcher.addView(dot, dlp);
-            }
 
             TextView tab = new TextView(activity);
             tab.setId(View.generateViewId());
             tab.setText(row.label);
             tab.setTextAppearance(R.style.TextAppearance_Crispy_RowTab);
             tab.setPadding(padH, padV, padH, padV);
-            tab.setBackground(new OneLightGlowDrawable(OneLightGlowDrawable.Preset.SMALL));
+            tab.setBackground(null);
             tab.setFocusable(true);
             tab.setFocusableInTouchMode(true);
+            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            if (i > 0) tlp.leftMargin = dotMargin * 2;
 
             tab.setOnFocusChangeListener((v, hasFocus) -> {
                 if (hasFocus && activeRow != row) {
@@ -757,6 +750,9 @@ public final class CrispyHomeController {
                 }
                 updateRowTabStyling();
                 updateRowDimState();
+                if (hasFocus) {
+                    oneLightGlow.focusOn(v, OneLightGlowDrawable.Preset.SMALL, currentOneLightColor());
+                }
             });
 
             tab.setOnKeyListener((v, keyCode, event) -> {
@@ -775,7 +771,7 @@ public final class CrispyHomeController {
                 return false;
             });
 
-            rowSwitcher.addView(tab);
+            rowSwitcher.addView(tab, tlp);
             rowTabs.put(row, tab);
         }
 
@@ -803,15 +799,21 @@ public final class CrispyHomeController {
         btnSettings.setOnKeyListener(downToRowSwitcher);
 
         for (ImageButton hb : new ImageButton[]{btnSearch, btnWifi, btnSettings}) {
-            hb.setBackground(new OneLightGlowDrawable(OneLightGlowDrawable.Preset.SMALL));
+            hb.setBackground(null);
             hb.setOnFocusChangeListener((v, hasFocus) -> {
                 float targetScale = hasFocus ? OneLightTokens.FOCUS_TEXT_SCALE : 1f;
                 v.animate().scaleX(targetScale).scaleY(targetScale)
                         .setDuration(OneLightTokens.TEXT_FADE_MS / 2L).start();
                 updateRowDimState();
+                if (hasFocus) {
+                    oneLightGlow.focusOn(v, OneLightGlowDrawable.Preset.SMALL, currentOneLightColor());
+                }
             });
         }
-        carousel.setOnFocusChangeListener((v, hasFocus) -> updateRowDimState());
+        carousel.setOnFocusChangeListener((v, hasFocus) -> {
+            updateRowDimState();
+            if (hasFocus) oneLightGlow.hide(false);
+        });
 
         btnSearch.setOnClickListener(v ->
                 activity.startActivity(new Intent(activity, CrispySearchActivity.class)));
@@ -976,15 +978,8 @@ public final class CrispyHomeController {
             float targetScale = isFocused ? OneLightTokens.FOCUS_TEXT_SCALE : 1f;
             tab.animate().scaleX(targetScale).scaleY(targetScale)
                     .setDuration(OneLightTokens.TEXT_FADE_MS / 2L).start();
-            if (tab.getBackground() instanceof OneLightGlowDrawable) {
-                ((OneLightGlowDrawable) tab.getBackground()).setLightColor(lightColor);
-            }
         }
-        for (ImageButton hb : new ImageButton[]{btnSearch, btnWifi, btnSettings}) {
-            if (hb.getBackground() instanceof OneLightGlowDrawable) {
-                ((OneLightGlowDrawable) hb.getBackground()).setLightColor(lightColor);
-            }
-        }
+        oneLightGlow.setLightColor(lightColor);
     }
 
     private void updateRowDimState() {

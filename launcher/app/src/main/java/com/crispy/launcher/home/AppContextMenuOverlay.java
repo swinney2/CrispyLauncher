@@ -66,9 +66,18 @@ public final class AppContextMenuOverlay {
         currentItem = item;
         rootView = LayoutInflater.from(activity).inflate(R.layout.overlay_app_context_menu, overlayHost, false);
         View panel = rootView.findViewById(R.id.crispy_app_menu_panel);
+        OneLightGlowLayerView menuGlow = rootView.findViewById(R.id.crispy_app_menu_glow);
         com.crispy.launcher.settings.SettingsPrefsStore glassSettings =
                 new com.crispy.launcher.settings.SettingsPrefsStore(activity);
         CrispyGlassSurface.applyPanel(panel, activity, glassSettings, glassLightSource);
+        final float panelRadiusPx = activity.getResources().getDimension(R.dimen.crispy_radius_panel);
+        panel.setClipToOutline(true);
+        panel.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override
+            public void getOutline(View view, android.graphics.Outline outline) {
+                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), panelRadiusPx);
+            }
+        });
         overlayHost.removeAllViews();
         overlayHost.addView(rootView);
         overlayHost.setVisibility(View.VISIBLE);
@@ -93,11 +102,15 @@ public final class AppContextMenuOverlay {
         View btnMove = rootView.findViewById(R.id.crispy_menu_move);
         View btnHide = rootView.findViewById(R.id.crispy_menu_hide);
         View btnInfo = rootView.findViewById(R.id.crispy_menu_app_info);
+        final int menuColor = item.backdropTintColor != 0 ? item.backdropTintColor : 0xFFE8EEF7;
         for (View row : new View[]{btnOpen, btnFav, btnMove, btnHide, btnInfo}) {
             if (row != null) {
-                OneLightGlowDrawable glow = new OneLightGlowDrawable(OneLightGlowDrawable.Preset.MENU);
-                glow.setLightColor(item.backdropTintColor != 0 ? item.backdropTintColor : 0xFFE8EEF7);
-                row.setBackground(glow);
+                row.setBackground(null);
+                row.setOnFocusChangeListener((v, hasFocus) -> {
+                    if (hasFocus && menuGlow != null) {
+                        menuGlow.focusOn(v, OneLightGlowDrawable.Preset.MENU, menuColor);
+                    }
+                });
             }
         }
 

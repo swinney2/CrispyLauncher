@@ -21,6 +21,12 @@
         android:contentDescription="@null"
         android:scaleType="centerCrop" />
 
+    <!-- Unclipped seamless glow behind Back and Details action buttons -->
+    <com.crispy.launcher.home.OneLightGlowLayerView
+        android:id="@+id/crispy_details_glow"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
     <RelativeLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
