@@ -502,31 +502,39 @@ public final class CrispyHomeController {
 
         List<HomeItem> apps = AppCatalog.loadVisibleApps(activity, appPrefs);
         rowData.put(HomeRow.APPS, apps);
-        savedRowIndex.put(HomeRow.APPS, findItemIdIndex(apps, focusId, savedRowIndex.getOrDefault(HomeRow.APPS, 0)));
+        savedRowIndex.put(HomeRow.APPS, HomeItem.indexOfId(apps, focusId, savedRowIndex.getOrDefault(HomeRow.APPS, 0)));
 
-        List<HomeItem> consoles = buildConsoleItems();
-        rowData.put(HomeRow.GAMES, consoles);
-        savedRowIndex.put(HomeRow.GAMES, findItemIdIndex(consoles, focusId, savedRowIndex.getOrDefault(HomeRow.GAMES, 0)));
+        reloadConsoles();
 
         List<HomeItem> playing = buildContinuePlayingItems();
         rowData.put(HomeRow.CONTINUE_PLAYING, playing);
-        savedRowIndex.put(HomeRow.CONTINUE_PLAYING, findItemIdIndex(playing, focusId, savedRowIndex.getOrDefault(HomeRow.CONTINUE_PLAYING, 0)));
+        savedRowIndex.put(HomeRow.CONTINUE_PLAYING, HomeItem.indexOfId(playing, focusId, savedRowIndex.getOrDefault(HomeRow.CONTINUE_PLAYING, 0)));
 
         List<HomeItem> watching = buildContinueWatchingItems();
         rowData.put(HomeRow.CONTINUE_WATCHING, watching);
-        savedRowIndex.put(HomeRow.CONTINUE_WATCHING, findItemIdIndex(watching, focusId, savedRowIndex.getOrDefault(HomeRow.CONTINUE_WATCHING, 0)));
+        savedRowIndex.put(HomeRow.CONTINUE_WATCHING, HomeItem.indexOfId(watching, focusId, savedRowIndex.getOrDefault(HomeRow.CONTINUE_WATCHING, 0)));
 
         List<HomeItem> favs = buildMixedFavoriteItems();
         rowData.put(HomeRow.FAVOURITES, favs);
-        savedRowIndex.put(HomeRow.FAVOURITES, findItemIdIndex(favs, focusId, savedRowIndex.getOrDefault(HomeRow.FAVOURITES, 0)));
+        savedRowIndex.put(HomeRow.FAVOURITES, HomeItem.indexOfId(favs, focusId, savedRowIndex.getOrDefault(HomeRow.FAVOURITES, 0)));
 
         List<HomeItem> currentList = rowData.get(activeRow);
         int idx = savedRowIndex.getOrDefault(activeRow, 0);
         carousel.setItems(currentList, idx, activeRow.emptyHint);
     }
 
+    /** Rebuild the Games row and stay on the same console, even if its position changed. */
+    private void reloadConsoles() {
+        List<HomeItem> before = rowData.get(HomeRow.GAMES);
+        int index = savedRowIndex.getOrDefault(HomeRow.GAMES, 0);
+        String consoleId = before != null && index < before.size() ? before.get(index).id : null;
+        List<HomeItem> consoles = buildConsoleItems();
+        rowData.put(HomeRow.GAMES, consoles);
+        savedRowIndex.put(HomeRow.GAMES, HomeItem.indexOfId(consoles, consoleId, index));
+    }
+
     private void reloadGamesAndContinuePlaying() {
-        rowData.put(HomeRow.GAMES, buildConsoleItems());
+        reloadConsoles();
         rowData.put(HomeRow.CONTINUE_PLAYING, buildContinuePlayingItems());
         if (activeRow == HomeRow.GAMES || activeRow == HomeRow.CONTINUE_PLAYING) {
             List<HomeItem> list = rowData.get(activeRow);
@@ -617,20 +625,10 @@ public final class CrispyHomeController {
         return mixed;
     }
 
-    private static int findItemIdIndex(List<HomeItem> list, String id, int fallback) {
-        if (list == null || list.isEmpty()) return 0;
-        if (id != null) {
-            for (int i = 0; i < list.size(); i++) {
-                if (id.equals(list.get(i).id)) return i;
-            }
-        }
-        return Math.max(0, Math.min(fallback, list.size() - 1));
-    }
-
     private List<HomeItem> buildConsoleItems() {
         List<String> favs = appPrefs.getFavourites();
         List<HomeItem> list = new ArrayList<>();
-        for (ConsolePlatform p : ConsolePlatform.values()) {
+        for (ConsolePlatform p : ConsolePlatform.inReleaseOrder()) {
             List<GameEntry> games = gameStore.getGamesForPlatform(p);
             int count = games.size();
             if (count == 0) continue; // Only show consoles that actually have scanned games

@@ -101,15 +101,28 @@ public class ConsolePlatformTest {
         assertEquals(0xFF8E9B32, ConsolePlatform.GB.glowColor);
         assertEquals(0xFF12A5A5, ConsolePlatform.GBC.glowColor);
         assertEquals(0xFF5B4BD1, ConsolePlatform.GBA.glowColor);
-        assertEquals(0xFF5AA3DC, ConsolePlatform.NDS.glowColor);
+        assertEquals(0xFFE8788F, ConsolePlatform.NDS.glowColor);
         assertEquals(0xFF8494AC, ConsolePlatform.PSX.glowColor);
         assertEquals(0xFF1F78E0, ConsolePlatform.PSP.glowColor);
-        assertEquals(0xFFD02434, ConsolePlatform.GENESIS.glowColor);
+        assertEquals(0xFF1F5FE0, ConsolePlatform.GENESIS.glowColor);
         assertEquals(0xFFF07A1E, ConsolePlatform.DREAMCAST.glowColor);
         assertEquals(0xFF18B4C6, ConsolePlatform.GG.glowColor);
-        assertEquals(0xFFA3162B, ConsolePlatform.SMS.glowColor);
+        assertEquals(0xFFA9B4C0, ConsolePlatform.SMS.glowColor);
         assertEquals(0xFFE5691A, ConsolePlatform.PCE.glowColor);
-        assertEquals(0xFFB85418, ConsolePlatform.ATARI2600.glowColor);
+        assertEquals(0xFFD9A63A, ConsolePlatform.ATARI2600.glowColor);
+    }
+
+    @Test
+    public void consolesAreShownInNorthAmericanReleaseOrder() {
+        assertEquals(Arrays.asList(
+                ConsolePlatform.ATARI2600, ConsolePlatform.NES, ConsolePlatform.SMS, ConsolePlatform.GB,
+                ConsolePlatform.GENESIS, ConsolePlatform.PCE, ConsolePlatform.GG, ConsolePlatform.SNES,
+                ConsolePlatform.PSX, ConsolePlatform.N64, ConsolePlatform.GBC, ConsolePlatform.DREAMCAST,
+                ConsolePlatform.GBA, ConsolePlatform.NDS, ConsolePlatform.PSP
+        ), ConsolePlatform.inReleaseOrder());
+        // File detection still walks the enum in its own order.
+        assertEquals(ConsolePlatform.SNES, ConsolePlatform.values()[0]);
+        assertEquals(ConsolePlatform.ATARI2600, ConsolePlatform.values()[14]);
     }
 
     @Test

@@ -3,6 +3,8 @@ package com.crispy.launcher.home;
 import android.graphics.Bitmap;
 import android.graphics.drawable.Drawable;
 
+import java.util.List;
+
 /**
  * A single item displayed in CrispyLauncher's Home carousel.
  * Supports monochrome icon cards (Apps, Consoles, Games without art) AND
@@ -36,6 +38,17 @@ public final class HomeItem {
     /** Verified playback progress (0..1), or -1f when unavailable (never faked). */
     public final float progressFraction;
     public final String intentUri;
+
+    /** Position of the item with this id, or the nearest valid position to fallback when it is gone. */
+    static int indexOfId(List<HomeItem> list, String id, int fallback) {
+        if (list == null || list.isEmpty()) return 0;
+        if (id != null) {
+            for (int i = 0; i < list.size(); i++) {
+                if (id.equals(list.get(i).id)) return i;
+            }
+        }
+        return Math.max(0, Math.min(fallback, list.size() - 1));
+    }
 
     public HomeItem(
             String id,
