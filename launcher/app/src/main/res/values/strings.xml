@@ -13,9 +13,9 @@
     <string name="crispy_filter_all">All</string>
     <string name="crispy_filter_favorites">Favorites</string>
     <string name="crispy_filter_recent">Recently played</string>
-    <string name="crispy_add_game_folder">Add game folder</string>
+    <string name="crispy_add_game_folder">Scan for games</string>
     <string name="crispy_no_games_yet">No games yet</string>
-    <string name="crispy_add_folder_hint">Add a game folder to build your library.</string>
+    <string name="crispy_add_folder_hint">Scan your device storage to build your game library.</string>
     <string name="crispy_choose_rom_folder">Choose a ROM folder</string>
     <string name="crispy_choose_rom_folder_sub">CrispyLauncher will scan subfolders and detect consoles automatically.</string>
     <string name="crispy_cancel">Cancel</string>

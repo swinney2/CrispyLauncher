@@ -68,7 +68,12 @@ public final class GameLibraryStore {
                 String romPath = obj.optString("romPath");
                 String title = obj.optString("title");
                 String fileName = obj.optString("fileName");
-                String id = obj.optString("id", GameEntry.stableId(p, romPath));
+                ConsolePlatform detected = ConsolePlatform.detectByExtension(
+                        !fileName.isEmpty() ? fileName : romPath);
+                if (detected != null && detected != p) {
+                    p = detected;
+                }
+                String id = GameEntry.stableId(p, romPath);
                 long lastPlayed = obj.optLong("lastPlayedMs", 0L);
                 if (!romPath.isEmpty() && !title.isEmpty()) {
                     out.add(new GameEntry(id, p, title, fileName, romPath, lastPlayed));
@@ -173,5 +178,51 @@ public final class GameLibraryStore {
         if (title == null || title.isEmpty()) return "#";
         char c = Character.toUpperCase(title.charAt(0));
         return (c >= 'A' && c <= 'Z') ? String.valueOf(c) : "#";
+    }
+
+    /**
+     * Niagara-style Down jump: returns the index of the first game starting with the next
+     * available letter after the game at currentIndex, or -1 if already on the last letter.
+     */
+    public static int findNextLetterIndex(List<GameEntry> sortedGames, int currentIndex) {
+        if (sortedGames == null || sortedGames.isEmpty()
+                || currentIndex < 0 || currentIndex >= sortedGames.size()) {
+            return -1;
+        }
+        String currentLetter = indexLetterFor(sortedGames.get(currentIndex).title);
+        for (int i = currentIndex + 1; i < sortedGames.size(); i++) {
+            String letter = indexLetterFor(sortedGames.get(i).title);
+            if (!letter.equals(currentLetter)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * Niagara-style Up jump: returns the index of the first game starting with the previous
+     * available letter before the game at currentIndex, or -1 if already on the first letter.
+     */
+    public static int findPreviousLetterIndex(List<GameEntry> sortedGames, int currentIndex) {
+        if (sortedGames == null || sortedGames.isEmpty()
+                || currentIndex < 0 || currentIndex >= sortedGames.size()) {
+            return -1;
+        }
+        String currentLetter = indexLetterFor(sortedGames.get(currentIndex).title);
+        String prevLetter = null;
+        for (int i = currentIndex - 1; i >= 0; i--) {
+            String letter = indexLetterFor(sortedGames.get(i).title);
+            if (!letter.equals(currentLetter)) {
+                prevLetter = letter;
+                break;
+            }
+        }
+        if (prevLetter == null) return -1;
+        for (int i = 0; i < sortedGames.size(); i++) {
+            if (prevLetter.equals(indexLetterFor(sortedGames.get(i).title))) {
+                return i;
+            }
+        }
+        return -1;
     }
 }

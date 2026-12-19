@@ -508,7 +508,7 @@ public final class CrispyHomeController {
             GameEntry lastPlayed = gameStore.getLastPlayedForPlatform(p);
             String subtitle;
             if (count == 0) {
-                subtitle = "No games yet \u00B7 Press OK to add a game folder";
+                subtitle = "No games yet \u00B7 Press OK to scan for games";
             } else {
                 StringBuilder sb = new StringBuilder();
                 sb.append(count).append(count == 1 ? " game" : " games");

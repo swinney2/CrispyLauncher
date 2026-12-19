@@ -79,14 +79,11 @@ public final class LemuroidLauncher {
         switch (game.platform) {
             case SNES:
                 return buildEmuExIntent(context, "com.explusalpha.Snes9xPlus", romUri);
-            case GBA: {
-                String ext = ConsolePlatform.extensionOf(
-                        game.fileName != null && !game.fileName.isEmpty() ? game.fileName : game.romPath);
-                if ("gb".equals(ext) || "gbc".equals(ext)) {
-                    return buildEmuExIntent(context, "com.explusalpha.GbcEmu", romUri);
-                }
+            case GBA:
                 return buildEmuExIntent(context, "com.explusalpha.GbaEmu", romUri);
-            }
+            case GBC:
+            case GB:
+                return buildEmuExIntent(context, "com.explusalpha.GbcEmu", romUri);
             case NES:
                 return buildEmuExIntent(context, "com.explusalpha.NesEmu", romUri);
             case N64:

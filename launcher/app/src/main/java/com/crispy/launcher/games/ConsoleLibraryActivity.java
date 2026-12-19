@@ -267,7 +267,24 @@ public final class ConsoleLibraryActivity extends Activity {
 
             @Override
             public void onNavigateUp() {
+                if (currentFilter != FilterMode.RECENT) {
+                    int prevIdx = GameLibraryStore.findPreviousLetterIndex(displayedGames, carousel.getSelectedIndex());
+                    if (prevIdx >= 0) {
+                        carousel.jumpToIndex(prevIdx);
+                        return;
+                    }
+                }
                 focusActiveFilterTab();
+            }
+
+            @Override
+            public void onNavigateDown() {
+                if (currentFilter != FilterMode.RECENT) {
+                    int nextIdx = GameLibraryStore.findNextLetterIndex(displayedGames, carousel.getSelectedIndex());
+                    if (nextIdx >= 0) {
+                        carousel.jumpToIndex(nextIdx);
+                    }
+                }
             }
         });
     }
@@ -399,7 +416,7 @@ public final class ConsoleLibraryActivity extends Activity {
     private void jumpCarouselToLetter(String letter) {
         for (int i = 0; i < displayedGames.size(); i++) {
             if (letter.equals(GameLibraryStore.indexLetterFor(displayedGames.get(i).title))) {
-                carousel.setItems(carousel.getItemsSnapshot(), i, "");
+                carousel.jumpToIndex(i);
                 break;
             }
         }
@@ -410,6 +427,7 @@ public final class ConsoleLibraryActivity extends Activity {
         for (TextView tv : azLetterViews) {
             boolean match = activeLetter.equals(tv.getTag());
             tv.setTypeface(match ? interBold : interRegular);
+            tv.setTextSize(match ? 14f : 11f);
             tv.setTextColor(match ? colorTextPrimary : colorTextMuted);
         }
     }
@@ -453,6 +471,15 @@ public final class ConsoleLibraryActivity extends Activity {
     // ---- Folder Picker & Storage Access ----------------------------------------------------------
 
     private void startAddGameFolderFlow() {
+        // If we already have storage access and /sdcard/ROMs exists, scan immediately in one click.
+        if (hasStorageReadAccess()) {
+            File defaultRoms = findDefaultRomsDirectory();
+            if (defaultRoms != null) {
+                startDirectoryScan(defaultRoms);
+                return;
+            }
+        }
+
         if (hasRealSafFolderPicker()) {
             Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
@@ -461,12 +488,22 @@ public final class ConsoleLibraryActivity extends Activity {
         }
 
         // Google TV (including onn 4K Pro) ships Stubs$DocumentsStub instead of DocumentsUI.
-        // Request authorized storage access first, then present our D-pad-native folder chooser.
+        // Request authorized storage access first, then scan or present our D-pad folder chooser.
         if (!hasStorageReadAccess()) {
             requestStorageAccess();
             return;
         }
         showTvFolderChooserOverlay();
+    }
+
+    private File findDefaultRomsDirectory() {
+        File ext = Environment.getExternalStorageDirectory();
+        if (ext == null || !ext.exists()) return null;
+        File roms = new File(ext, "ROMs");
+        if (roms.exists() && roms.isDirectory()) return roms;
+        File romsLower = new File(ext, "Roms");
+        if (romsLower.exists() && romsLower.isDirectory()) return romsLower;
+        return null;
     }
 
     private boolean hasRealSafFolderPicker() {

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Console silhouette: Game Boy Color compact curved-bottom handheld (24x24 thin/light). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Compact vertical body with symmetrical curved bottom -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="@color/crispy_color_icon_primary"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M7,2.8h10c1,0 1.8,0.8 1.8,1.8v12.4c0,2.4 -1.9,4.2 -4.3,4.2h-5c-2.4,0 -4.3,-1.8 -4.3,-4.2V4.6c0,-1 0.8,-1.8 1.8,-1.8z" />
+    <!-- Bezel + wide screen with power LED dot -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="@color/crispy_color_icon_primary"
+        android:strokeWidth="1.4"
+        android:strokeLineJoin="round"
+        android:pathData="M8.1,5.2h7.8v6h-7.8z" />
+    <!-- Small "C" accent arc inside bottom bezel / power indicator -->
+    <path
+        android:fillColor="@color/crispy_color_icon_primary"
+        android:pathData="M6.4,7.6a0.55,0.55 0,1 0,0 1.1a0.55,0.55 0,1 0,0 -1.1z" />
+    <!-- D-pad -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="@color/crispy_color_icon_primary"
+        android:strokeWidth="1.4"
+        android:strokeLineCap="round"
+        android:pathData="M8.8,14v2.6M7.5,15.3h2.6" />
+    <!-- A / B buttons -->
+    <path
+        android:fillColor="@color/crispy_color_icon_primary"
+        android:pathData="M13.5,15.4a0.85,0.85 0,1 0,0 1.7a0.85,0.85 0,1 0,0 -1.7zM15.8,14a0.85,0.85 0,1 0,0 1.7a0.85,0.85 0,1 0,0 -1.7z" />
+    <!-- Speaker dots in bottom-right -->
+    <path
+        android:fillColor="@color/crispy_color_icon_primary"
+        android:pathData="M14.2,18.4a0.5,0.5 0,1 0,0 1a0.5,0.5 0,1 0,0 -1zM16,18.4a0.5,0.5 0,1 0,0 1a0.5,0.5 0,1 0,0 -1z" />
+</vector>

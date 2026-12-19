@@ -41,6 +41,7 @@ public final class TaperedCarouselView extends View {
         void onReorderItem(int fromIndex, int toIndex);
         void onReorderFinished();
         void onNavigateUp();
+        default void onNavigateDown() {}
     }
 
     private static final float CARD_ASPECT_HEIGHT_RATIO = 0.62f;
@@ -169,6 +170,20 @@ public final class TaperedCarouselView extends View {
 
     public int getSelectedIndex() {
         return selectedIndex;
+    }
+
+    public void jumpToIndex(int index) {
+        if (items.isEmpty()) return;
+        int clamped = Math.max(0, Math.min(index, items.size() - 1));
+        if (clamped == selectedIndex) return;
+        if (slideAnimator != null) {
+            slideAnimator.cancel();
+            slideAnimator = null;
+        }
+        slideOffset = 0f;
+        selectedIndex = clamped;
+        invalidate();
+        notifyFocusedItem();
     }
 
     public boolean isReorderMode() {
@@ -446,7 +461,8 @@ public final class TaperedCarouselView extends View {
                 if (listener != null) listener.onNavigateUp();
                 return true;
             case KeyEvent.KEYCODE_DPAD_DOWN:
-                // Single bottom carousel only: consume Down so focus never escapes into nowhere.
+                if (reorderMode) return true;
+                if (listener != null) listener.onNavigateDown();
                 return true;
             case KeyEvent.KEYCODE_MENU:
                 if (reorderMode) return true;

@@ -6,7 +6,7 @@ package com.crispy.launcher.home;
 public enum HomeRow {
     CONTINUE_WATCHING("continue_watching", "Continue Watching", "Nothing in Continue Watching yet"),
     APPS("apps", "Apps", "Installed apps"),
-    GAMES("games", "Games", "Add a game folder in Phase 4 to browse consoles"),
+    GAMES("games", "Games", "Scan for games to browse consoles"),
     CONTINUE_PLAYING("continue_playing", "Continue Playing", "Recently played games will appear here"),
     FAVOURITES("favourites", "Favorites", "Pin your favorite apps and games here");
 

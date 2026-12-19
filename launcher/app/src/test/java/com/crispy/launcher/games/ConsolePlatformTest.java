@@ -17,6 +17,8 @@ public class ConsolePlatformTest {
         assertEquals(ConsolePlatform.SNES, ConsolePlatform.detectByExtension("Super Mario World (USA).sfc"));
         assertEquals(ConsolePlatform.N64, ConsolePlatform.detectByExtension("Super Mario 64 (USA).z64"));
         assertEquals(ConsolePlatform.GBA, ConsolePlatform.detectByExtension("Pokemon - Emerald Version (USA, Europe).gba"));
+        assertEquals(ConsolePlatform.GBC, ConsolePlatform.detectByExtension("Pokemon - Crystal Version (USA, Europe) (Rev 1).gbc"));
+        assertEquals(ConsolePlatform.GB, ConsolePlatform.detectByExtension("Tetris (World) (Rev 1).gb"));
         assertEquals(ConsolePlatform.NES, ConsolePlatform.detectByExtension("Super Mario Bros.nes"));
         assertEquals(ConsolePlatform.PSX, ConsolePlatform.detectByExtension("Metal Gear Solid.chd"));
         assertNull(ConsolePlatform.detectByExtension("readme.txt"));
@@ -25,6 +27,30 @@ public class ConsolePlatformTest {
         assertTrue(ConsolePlatform.isAmbiguousArchive("mystery.zip"));
         assertTrue(ConsolePlatform.isAmbiguousArchive("disc.7z"));
         assertFalse(ConsolePlatform.isAmbiguousArchive("Super Mario World (USA).sfc"));
+    }
+
+    @Test
+    public void jumpsToNextAndPreviousAvailableLettersNiagaraStyle() {
+        List<GameEntry> games = Arrays.asList(
+                new GameEntry("1", ConsolePlatform.SNES, "Chrono Trigger", "a.sfc", "/a.sfc", 0L),
+                new GameEntry("2", ConsolePlatform.SNES, "Donkey Kong Country", "b.sfc", "/b.sfc", 0L),
+                new GameEntry("3", ConsolePlatform.SNES, "Dr. Mario", "c.sfc", "/c.sfc", 0L),
+                new GameEntry("4", ConsolePlatform.SNES, "Final Fantasy III", "d.sfc", "/d.sfc", 0L),
+                new GameEntry("5", ConsolePlatform.SNES, "F-Zero", "e.sfc", "/e.sfc", 0L)
+        );
+        // From Donkey Kong Country (D, idx 1) -> Down jumps past Dr. Mario straight to Final Fantasy III (F, idx 3)
+        assertEquals(3, GameLibraryStore.findNextLetterIndex(games, 1));
+        assertEquals(3, GameLibraryStore.findNextLetterIndex(games, 2));
+        // Already on last letter (F) -> -1
+        assertEquals(-1, GameLibraryStore.findNextLetterIndex(games, 3));
+        assertEquals(-1, GameLibraryStore.findNextLetterIndex(games, 4));
+        // From F-Zero (F, idx 4) -> Up jumps to first D game (Donkey Kong Country, idx 1)
+        assertEquals(1, GameLibraryStore.findPreviousLetterIndex(games, 4));
+        assertEquals(1, GameLibraryStore.findPreviousLetterIndex(games, 3));
+        // From Dr. Mario (D, idx 2) -> Up jumps to Chrono Trigger (C, idx 0)
+        assertEquals(0, GameLibraryStore.findPreviousLetterIndex(games, 2));
+        // Already on first letter (C) -> -1 (lets Up focus top bar)
+        assertEquals(-1, GameLibraryStore.findPreviousLetterIndex(games, 0));
     }
 
     @Test

@@ -55,7 +55,25 @@ public enum ConsolePlatform {
             R.drawable.ic_console_gba,
             0xFF181424,
             "mgba_libretro_android.so",
-            Arrays.asList("gba", "gb", "gbc")
+            Collections.singletonList("gba")
+    ),
+    GBC(
+            "gbc",
+            "Game Boy Color",
+            "Game Boy Color",
+            R.drawable.ic_console_gbc,
+            0xFF1A1624,
+            "gambatte_libretro_android.so",
+            Collections.singletonList("gbc")
+    ),
+    GB(
+            "gb",
+            "Game Boy",
+            "Game Boy",
+            R.drawable.ic_console_gb,
+            0xFF161C16,
+            "gambatte_libretro_android.so",
+            Collections.singletonList("gb")
     );
 
     public final String id;
