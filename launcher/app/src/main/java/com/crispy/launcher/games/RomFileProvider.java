@@ -3,6 +3,7 @@ package com.crispy.launcher.games;
 import android.content.ContentProvider;
 import android.content.ContentValues;
 import android.content.Context;
+import android.content.res.AssetFileDescriptor;
 import android.database.Cursor;
 import android.database.MatrixCursor;
 import android.net.Uri;
@@ -14,7 +15,7 @@ import java.io.FileNotFoundException;
 
 /**
  * Lightweight read-only ContentProvider that hands ROM files to standalone emulators
- * via content:// URIs with FLAG_GRANT_READ_URI_PERMISSION (avoiding FileUriExposedException on Android 7+).
+ * via content:// URIs with FLAG_GRANT_READ_URI_PERMISSION (no storage permissions needed by the emulator).
  */
 public final class RomFileProvider extends ContentProvider {
 
@@ -23,7 +24,7 @@ public final class RomFileProvider extends ContentProvider {
         return new Uri.Builder()
                 .scheme("content")
                 .authority(authority)
-                .appendEncodedPath(Uri.encode(file.getAbsolutePath(), "/"))
+                .path(file.getAbsolutePath())
                 .build();
     }
 
@@ -32,6 +33,9 @@ public final class RomFileProvider extends ContentProvider {
             throw new FileNotFoundException("Empty ROM URI");
         }
         String path = uri.getPath();
+        while (path.startsWith("//")) {
+            path = path.substring(1);
+        }
         File f = new File(path);
         if (!f.exists() || !f.isFile()) {
             throw new FileNotFoundException("ROM not found: " + path);
@@ -48,6 +52,12 @@ public final class RomFileProvider extends ContentProvider {
     public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
         File file = resolveFile(uri);
         return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY);
+    }
+
+    @Override
+    public AssetFileDescriptor openAssetFile(Uri uri, String mode) throws FileNotFoundException {
+        ParcelFileDescriptor pfd = openFile(uri, mode);
+        return new AssetFileDescriptor(pfd, 0, AssetFileDescriptor.UNKNOWN_LENGTH);
     }
 
     @Override

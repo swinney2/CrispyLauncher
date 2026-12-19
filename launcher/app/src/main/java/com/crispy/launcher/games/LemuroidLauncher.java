@@ -1,6 +1,7 @@
 package com.crispy.launcher.games;
 
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -95,6 +96,7 @@ public final class LemuroidLauncher {
         Intent intent = new Intent(Intent.ACTION_VIEW);
         intent.setComponent(new ComponentName(pkg, "com.imagine.BaseActivity"));
         intent.setDataAndType(romUri, "application/octet-stream");
+        intent.setClipData(ClipData.newRawUri("rom", romUri));
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
                 | Intent.FLAG_ACTIVITY_CLEAR_TOP
                 | Intent.FLAG_GRANT_READ_URI_PERMISSION);
@@ -112,7 +114,8 @@ public final class LemuroidLauncher {
             if (!isInstalled(context, pkg)) continue;
             Intent intent = new Intent(Intent.ACTION_VIEW);
             intent.setComponent(new ComponentName(pkg, "paulscode.android.mupen64plusae.SplashActivity"));
-            intent.setData(romUri);
+            intent.setDataAndType(romUri, "application/octet-stream");
+            intent.setClipData(ClipData.newRawUri("rom", romUri));
             intent.putExtra("romPath", romPath);
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
                     | Intent.FLAG_ACTIVITY_CLEAR_TOP
