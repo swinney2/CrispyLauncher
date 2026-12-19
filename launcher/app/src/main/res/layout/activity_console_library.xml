@@ -34,179 +34,183 @@
         android:layout_height="match_parent"
         android:background="@drawable/crispy_backdrop_scrim" />
 
-    <!-- Main library content (Screens 06 & 14) -->
-    <RelativeLayout
+    <!-- Main library content wrapper (Screens 06 & 14) so modal focus traps include A-Z rail -->
+    <FrameLayout
         android:id="@+id/crispy_lib_content"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:clipChildren="false"
-        android:clipToPadding="false"
-        android:paddingStart="@dimen/crispy_safe_margin_horizontal"
-        android:paddingTop="@dimen/crispy_safe_margin_vertical"
-        android:paddingEnd="@dimen/crispy_safe_margin_horizontal"
-        android:paddingBottom="@dimen/crispy_safe_margin_vertical">
+        android:clipToPadding="false">
 
-        <!-- Platform Header -->
         <RelativeLayout
-            android:id="@+id/crispy_lib_header"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_alignParentTop="true"
-            android:clipChildren="false"
-            android:clipToPadding="false">
-
-            <LinearLayout
-                android:id="@+id/crispy_lib_title_group"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_alignParentStart="true"
-                android:layout_centerVertical="true"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <ImageButton
-                    android:id="@+id/crispy_lib_back"
-                    android:layout_width="38dp"
-                    android:layout_height="38dp"
-                    android:background="@drawable/crispy_header_button_bg"
-                    android:contentDescription="@string/crispy_back"
-                    android:focusable="true"
-                    android:padding="9dp"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/ic_crispy_back" />
-
-                <ImageView
-                    android:id="@+id/crispy_lib_console_icon"
-                    android:layout_width="28dp"
-                    android:layout_height="28dp"
-                    android:layout_marginStart="14dp"
-                    android:contentDescription="@null"
-                    android:scaleType="fitCenter" />
-
-                <TextView
-                    android:id="@+id/crispy_lib_console_name"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="12dp"
-                    android:textAppearance="@style/TextAppearance.Crispy.SectionTitle" />
-            </LinearLayout>
-
-            <!-- Filter tabs (All / Favorites / Recently played) -->
-            <LinearLayout
-                android:id="@+id/crispy_lib_filters"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_centerInParent="true"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:id="@+id/crispy_filter_all"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:background="@drawable/crispy_filter_pill_bg"
-                    android:focusable="true"
-                    android:paddingStart="16dp"
-                    android:paddingTop="7dp"
-                    android:paddingEnd="16dp"
-                    android:paddingBottom="7dp"
-                    android:text="@string/crispy_filter_all"
-                    android:textAppearance="@style/TextAppearance.Crispy.RowTab" />
-
-                <TextView
-                    android:id="@+id/crispy_filter_favorites"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="10dp"
-                    android:background="@drawable/crispy_filter_pill_bg"
-                    android:focusable="true"
-                    android:paddingStart="16dp"
-                    android:paddingTop="7dp"
-                    android:paddingEnd="16dp"
-                    android:paddingBottom="7dp"
-                    android:text="@string/crispy_filter_favorites"
-                    android:textAppearance="@style/TextAppearance.Crispy.RowTab" />
-
-                <TextView
-                    android:id="@+id/crispy_filter_recent"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="10dp"
-                    android:background="@drawable/crispy_filter_pill_bg"
-                    android:focusable="true"
-                    android:paddingStart="16dp"
-                    android:paddingTop="7dp"
-                    android:paddingEnd="16dp"
-                    android:paddingBottom="7dp"
-                    android:text="@string/crispy_filter_recent"
-                    android:textAppearance="@style/TextAppearance.Crispy.RowTab" />
-                <TextView
-                    android:id="@+id/crispy_toggle_hacks"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:background="@drawable/crispy_filter_pill_bg"
-                    android:focusable="true"
-                    android:paddingStart="10dp"
-                    android:paddingEnd="10dp"
-                    android:paddingTop="7dp"
-                    android:paddingBottom="7dp"
-                    android:visibility="gone"
-                    android:textAppearance="@style/TextAppearance.Crispy.RowTab" />
-            </LinearLayout>
-
-            <!-- Add folder action on right -->
-            <LinearLayout
-                android:id="@+id/crispy_lib_add_folder_top"
-                android:layout_width="wrap_content"
-                android:layout_height="38dp"
-                android:layout_alignParentEnd="true"
-                android:layout_centerVertical="true"
-                android:background="@drawable/crispy_button_bg"
-                android:clickable="true"
-                android:focusable="true"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingStart="14dp"
-                android:paddingEnd="16dp">
-
-                <ImageView
-                    android:layout_width="18dp"
-                    android:layout_height="18dp"
-                    android:contentDescription="@null"
-                    android:src="@drawable/ic_crispy_folder_add" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:text="@string/crispy_add_game_folder"
-                    android:textAppearance="@style/TextAppearance.Crispy.CardLabel" />
-            </LinearLayout>
-        </RelativeLayout>
-
-        <!-- Fixed A-Z slots below the header, including unavailable letters -->
-        <LinearLayout
-            android:id="@+id/crispy_lib_az_index"
-            android:layout_width="28dp"
-            android:layout_height="match_parent"
-            android:layout_below="@id/crispy_lib_header"
-            android:layout_marginTop="6dp"
-            android:layout_alignParentEnd="true"
-            android:gravity="center_horizontal"
-            android:orientation="vertical"
-            android:visibility="gone" />
-
-        <!-- Populated state: Hero + single tapered game carousel (Screen 06) -->
-        <RelativeLayout
-            android:id="@+id/crispy_lib_populated"
+            android:id="@+id/crispy_lib_main_inner"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:layout_below="@id/crispy_lib_header"
-            android:layout_marginEnd="36dp"
             android:clipChildren="false"
             android:clipToPadding="false"
-            android:visibility="gone">
+            android:paddingStart="@dimen/crispy_safe_margin_horizontal"
+            android:paddingTop="@dimen/crispy_safe_margin_vertical"
+            android:paddingEnd="@dimen/crispy_safe_margin_horizontal"
+            android:paddingBottom="@dimen/crispy_safe_margin_vertical">
+
+            <!-- Platform Header -->
+            <LinearLayout
+                android:id="@+id/crispy_lib_header"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_alignParentTop="true"
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:id="@+id/crispy_lib_title_group"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="14dp"
+                    android:layout_weight="1"
+                    android:gravity="center_vertical|start"
+                    android:orientation="horizontal">
+
+                    <ImageButton
+                        android:id="@+id/crispy_lib_back"
+                        android:layout_width="38dp"
+                        android:layout_height="38dp"
+                        android:background="@drawable/crispy_header_button_bg"
+                        android:contentDescription="@string/crispy_back"
+                        android:focusable="true"
+                        android:padding="9dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_crispy_back" />
+
+                    <ImageView
+                        android:id="@+id/crispy_lib_console_icon"
+                        android:layout_width="28dp"
+                        android:layout_height="28dp"
+                        android:layout_marginStart="14dp"
+                        android:contentDescription="@null"
+                        android:scaleType="fitCenter" />
+
+                    <View
+                        android:layout_width="1dp"
+                        android:layout_height="18dp"
+                        android:layout_marginStart="12dp"
+                        android:background="@color/crispy_color_divider" />
+
+                    <TextView
+                        android:id="@+id/crispy_lib_console_name"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:textAppearance="@style/TextAppearance.Crispy.SectionTitle" />
+                </LinearLayout>
+
+                <!-- Filter tabs (All / Favorites / Recently played) -->
+                <LinearLayout
+                    android:id="@+id/crispy_lib_filters"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="16dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/crispy_filter_all"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/crispy_filter_pill_bg"
+                        android:focusable="true"
+                        android:paddingStart="16dp"
+                        android:paddingTop="7dp"
+                        android:paddingEnd="16dp"
+                        android:paddingBottom="7dp"
+                        android:text="@string/crispy_filter_all"
+                        android:textAppearance="@style/TextAppearance.Crispy.RowTab" />
+
+                    <TextView
+                        android:id="@+id/crispy_filter_favorites"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="10dp"
+                        android:background="@drawable/crispy_filter_pill_bg"
+                        android:focusable="true"
+                        android:paddingStart="16dp"
+                        android:paddingTop="7dp"
+                        android:paddingEnd="16dp"
+                        android:paddingBottom="7dp"
+                        android:text="@string/crispy_filter_favorites"
+                        android:textAppearance="@style/TextAppearance.Crispy.RowTab" />
+
+                    <TextView
+                        android:id="@+id/crispy_filter_recent"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="10dp"
+                        android:background="@drawable/crispy_filter_pill_bg"
+                        android:focusable="true"
+                        android:paddingStart="16dp"
+                        android:paddingTop="7dp"
+                        android:paddingEnd="16dp"
+                        android:paddingBottom="7dp"
+                        android:text="@string/crispy_filter_recent"
+                        android:textAppearance="@style/TextAppearance.Crispy.RowTab" />
+
+                    <TextView
+                        android:id="@+id/crispy_toggle_hacks"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:background="@drawable/crispy_filter_pill_bg"
+                        android:focusable="true"
+                        android:paddingStart="10dp"
+                        android:paddingTop="7dp"
+                        android:paddingEnd="10dp"
+                        android:paddingBottom="7dp"
+                        android:textAppearance="@style/TextAppearance.Crispy.RowTab"
+                        android:visibility="gone" />
+                </LinearLayout>
+
+                <!-- Add folder action on right -->
+                <LinearLayout
+                    android:id="@+id/crispy_lib_add_folder_top"
+                    android:layout_width="wrap_content"
+                    android:layout_height="38dp"
+                    android:background="@drawable/crispy_button_bg"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="16dp">
+
+                    <ImageView
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_crispy_folder_add" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:text="@string/crispy_add_game_folder"
+                        android:textAppearance="@style/TextAppearance.Crispy.CardLabel" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- Populated state: Hero + single tapered game carousel (Screen 06) -->
+            <RelativeLayout
+                android:id="@+id/crispy_lib_populated"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:layout_below="@id/crispy_lib_header"
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                android:visibility="gone">
 
             <com.crispy.launcher.home.TaperedCarouselView
                 android:id="@+id/crispy_lib_carousel"
@@ -306,8 +310,22 @@
                     android:text="@string/crispy_add_game_folder"
                     android:textAppearance="@style/TextAppearance.Crispy.Body" />
             </LinearLayout>
-        </LinearLayout>
-    </RelativeLayout>
+            </LinearLayout>
+        </RelativeLayout>
+
+        <!-- Fixed A-Z slots in right gutter (outside 48dp safe margin, inside focus-trapped content wrapper) -->
+        <LinearLayout
+            android:id="@+id/crispy_lib_az_index"
+            android:layout_width="28dp"
+            android:layout_height="match_parent"
+            android:layout_gravity="end"
+            android:layout_marginTop="76dp"
+            android:layout_marginEnd="14dp"
+            android:layout_marginBottom="24dp"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:visibility="gone" />
+    </FrameLayout>
 
     <!-- Focus-trapped overlay host for Scanning modal (Screen 15) and Folder Chooser -->
     <FrameLayout

@@ -164,8 +164,14 @@ public final class RomScanOverlay {
         ablp.topMargin = Math.round(20f * dp);
         panel.addView(actionBtn, ablp);
 
+        FrameLayout scrim = new FrameLayout(activity);
+        scrim.setBackgroundColor(0xB3000000);
+        scrim.setClickable(true);
+        scrim.addView(panel);
+
         overlayHost.removeAllViews();
-        overlayHost.addView(panel);
+        overlayHost.addView(scrim, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         overlayHost.setVisibility(View.VISIBLE);
         mainContent.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         showing = true;

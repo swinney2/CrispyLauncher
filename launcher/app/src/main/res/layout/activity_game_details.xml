@@ -52,6 +52,12 @@
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_crispy_back" />
 
+            <View
+                android:layout_width="1dp"
+                android:layout_height="18dp"
+                android:layout_marginStart="14dp"
+                android:background="@color/crispy_color_divider" />
+
             <TextView
                 android:id="@+id/crispy_details_platform"
                 android:layout_width="wrap_content"
@@ -72,7 +78,7 @@
             <LinearLayout
                 android:id="@+id/crispy_details_start"
                 android:layout_width="0dp"
-                android:layout_height="56dp"
+                android:layout_height="58dp"
                 android:layout_weight="1"
                 android:background="@drawable/crispy_button_bg"
                 android:clickable="true"
@@ -97,7 +103,7 @@
             <LinearLayout
                 android:id="@+id/crispy_details_favorite"
                 android:layout_width="0dp"
-                android:layout_height="56dp"
+                android:layout_height="58dp"
                 android:layout_marginStart="16dp"
                 android:layout_weight="1"
                 android:background="@drawable/crispy_button_bg"
@@ -137,7 +143,7 @@
             <FrameLayout
                 android:id="@+id/crispy_details_art_frame"
                 android:layout_width="0dp"
-                android:layout_height="252dp"
+                android:layout_height="256dp"
                 android:layout_weight="1.1"
                 android:background="@drawable/crispy_card_matte_bg"
                 android:clipToOutline="true">
