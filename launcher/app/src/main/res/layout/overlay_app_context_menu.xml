@@ -10,7 +10,7 @@
     <!-- Compact centered panel floating cleanly above the row switcher, matching Screen 12 -->
     <com.crispy.launcher.home.OneLightPanelLayout
         android:id="@+id/crispy_app_menu_panel"
-        android:layout_width="340dp"
+        android:layout_width="365dp"
         android:layout_height="wrap_content"
         android:layout_gravity="center"
         android:background="@drawable/crispy_modal_panel_bg">
@@ -54,6 +54,7 @@
                 android:layout_weight="1"
                 android:ellipsize="end"
                 android:maxLines="1"
+                android:textSize="23sp"
                 android:textAppearance="@style/TextAppearance.Crispy.SectionTitle" />
         </LinearLayout>
 
@@ -61,7 +62,7 @@
         <LinearLayout
             android:id="@+id/crispy_menu_open"
             android:layout_width="match_parent"
-            android:layout_height="38dp"
+            android:layout_height="46dp"
             android:background="@drawable/crispy_menu_item_bg"
             android:clickable="true"
             android:focusable="true"
@@ -88,7 +89,7 @@
         <LinearLayout
             android:id="@+id/crispy_menu_favourite"
             android:layout_width="match_parent"
-            android:layout_height="38dp"
+            android:layout_height="46dp"
             android:layout_marginTop="2dp"
             android:background="@drawable/crispy_menu_item_bg"
             android:clickable="true"
@@ -118,7 +119,7 @@
         <LinearLayout
             android:id="@+id/crispy_menu_move"
             android:layout_width="match_parent"
-            android:layout_height="38dp"
+            android:layout_height="46dp"
             android:layout_marginTop="2dp"
             android:background="@drawable/crispy_menu_item_bg"
             android:clickable="true"
@@ -146,7 +147,7 @@
         <LinearLayout
             android:id="@+id/crispy_menu_hide"
             android:layout_width="match_parent"
-            android:layout_height="38dp"
+            android:layout_height="46dp"
             android:layout_marginTop="2dp"
             android:background="@drawable/crispy_menu_item_bg"
             android:clickable="true"
@@ -174,7 +175,7 @@
         <LinearLayout
             android:id="@+id/crispy_menu_app_info"
             android:layout_width="match_parent"
-            android:layout_height="38dp"
+            android:layout_height="46dp"
             android:layout_marginTop="2dp"
             android:background="@drawable/crispy_menu_item_bg"
             android:clickable="true"

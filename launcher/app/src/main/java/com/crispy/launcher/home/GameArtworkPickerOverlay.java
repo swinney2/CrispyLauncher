@@ -8,6 +8,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.text.TextUtils;
 import android.util.Log;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
@@ -150,7 +151,8 @@ public final class GameArtworkPickerOverlay {
     private TextView tabCard;
     private TextView tabBackdrop;
     private TextView matchPill;
-    private TextView slotHintView;
+    private TextView choiceCountView;
+    private OneLightGlowLayerView tabGlow;
     private TextView statusView;
     private TextView errorView;
     private HorizontalScrollView matchScroll;
@@ -215,6 +217,9 @@ public final class GameArtworkPickerOverlay {
         scrim.setClickable(true);
         scrim.setOnClickListener(v -> dismiss());
 
+        tabGlow = new OneLightGlowLayerView(activity);
+        scrim.addView(tabGlow, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         LinearLayout panel = new LinearLayout(activity);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setClickable(true);
@@ -233,50 +238,57 @@ public final class GameArtworkPickerOverlay {
         plp.bottomMargin = Math.round(24f * dp);
         scrim.addView(panel, plp);
 
-        // Top bar: title + slot label on left, optional [Match] pill + [Card] [Backdrop] tabs on right
-        LinearLayout topBar = new LinearLayout(activity);
-        topBar.setOrientation(LinearLayout.VERTICAL);
-        topBar.setGravity(Gravity.CENTER_HORIZONTAL);
-
-        LinearLayout titleCol = new LinearLayout(activity);
-        titleCol.setOrientation(LinearLayout.VERTICAL);
-        titleCol.setGravity(Gravity.CENTER_HORIZONTAL);
-        LinearLayout.LayoutParams titleColLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        LinearLayout hero = new LinearLayout(activity);
+        hero.setOrientation(LinearLayout.VERTICAL);
+        hero.setGravity(Gravity.CENTER_HORIZONTAL);
+        FrameLayout.LayoutParams heroParams = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP);
+        heroParams.setMarginStart(marginH);
+        heroParams.setMarginEnd(marginH);
+        scrim.addView(hero, heroParams);
 
         TextView titleTv = new TextView(activity);
         titleTv.setText(game.title);
         titleTv.setTextAppearance(R.style.TextAppearance_Crispy_HeroTitle);
         titleTv.setTextColor(colorTextPrimary);
+        titleTv.setGravity(Gravity.CENTER);
         titleTv.setMaxLines(1);
         titleTv.setEllipsize(TextUtils.TruncateAt.END);
-        titleCol.addView(titleTv);
+        hero.addView(titleTv);
 
-        slotHintView = new TextView(activity);
-        slotHintView.setTextAppearance(R.style.TextAppearance_Crispy_Caption);
-        slotHintView.setTypeface(asapRegular);
-        slotHintView.setTextColor(colorTextSecondary);
-        titleCol.addView(slotHintView);
-        topBar.addView(titleCol, titleColLp);
+        choiceCountView = new TextView(activity);
+        choiceCountView.setTextAppearance(R.style.TextAppearance_Crispy_HeroSubtitle);
+        choiceCountView.setTextColor(colorTextPrimary);
+        choiceCountView.setAlpha(OneLightTokens.SUBTITLE_ALPHA);
+        choiceCountView.setGravity(Gravity.CENTER);
+        hero.addView(choiceCountView);
+        scrim.addOnLayoutChangeListener((view, left, top, right, bottom,
+                oldLeft, oldTop, oldRight, oldBottom) -> {
+            if (right - left == oldRight - oldLeft && bottom - top == oldBottom - oldTop) return;
+            hero.setTranslationY((bottom - top) * 0.265f);
+            titleTv.setTextSize(TypedValue.COMPLEX_UNIT_PX,
+                    (right - left) * OneLightTokens.TITLE_SIZE_CQW / 100f);
+        });
 
+        FrameLayout topBar = new FrameLayout(activity);
         LinearLayout tabsRow = new LinearLayout(activity);
         tabsRow.setOrientation(LinearLayout.HORIZONTAL);
         tabsRow.setGravity(Gravity.CENTER_VERTICAL);
 
         matchPill = buildMatchPill();
-        LinearLayout.LayoutParams matchLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        matchLp.rightMargin = Math.round(10f * dp);
-        tabsRow.addView(matchPill, matchLp);
+        topBar.addView(matchPill, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.START | Gravity.CENTER_VERTICAL));
 
         tabCard = buildTabPill(activity.getString(R.string.crispy_art_slot_card), ArtworkSlot.CARD);
         tabBackdrop = buildTabPill(activity.getString(R.string.crispy_art_slot_backdrop), ArtworkSlot.BACKDROP);
         LinearLayout.LayoutParams tabLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        tabLp.leftMargin = Math.round(10f * dp);
+        tabLp.setMarginStart(Math.round(10f * dp));
         tabsRow.addView(tabCard);
         tabsRow.addView(tabBackdrop, tabLp);
-        topBar.addView(tabsRow);
+        topBar.addView(tabsRow, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
         panel.addView(topBar, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -448,7 +460,12 @@ public final class GameArtworkPickerOverlay {
         tv.setTypeface(asapRegular);
         tv.setTextSize(14f);
         tv.setTextColor(colorTextSecondary);
-        CrispyGlassSurface.applyFilterPill(tv, activity, new SettingsPrefsStore(activity), glassLightSource);
+        tv.setOnFocusChangeListener((view, hasFocus) -> {
+            updateTabStyles();
+            if (hasFocus) {
+                tabGlow.focusOn(view, OneLightGlowDrawable.Preset.SMALL, currentGame.platform.glowColor);
+            }
+        });
         int ph = Math.round(16f * dp);
         int pv = Math.round(8f * dp);
         tv.setPadding(ph, pv, ph, pv);
@@ -499,14 +516,14 @@ public final class GameArtworkPickerOverlay {
     private void updateTabStyles() {
         boolean isCard = activeSlot == ArtworkSlot.CARD;
         tabCard.setSelected(isCard);
-        tabCard.setTypeface(isCard ? asapBold : asapRegular);
-        tabCard.setTextColor(isCard ? colorTextPrimary : colorTextSecondary);
+        tabCard.setTypeface(isCard || tabCard.hasFocus() ? asapBold : asapRegular);
+        tabCard.setTextColor(colorTextPrimary);
+        tabCard.setAlpha(isCard || tabCard.hasFocus() ? 1f : OneLightTokens.QUIET_ALPHA);
 
         tabBackdrop.setSelected(!isCard);
-        tabBackdrop.setTypeface(!isCard ? asapBold : asapRegular);
-        tabBackdrop.setTextColor(!isCard ? colorTextPrimary : colorTextSecondary);
-
-        slotHintView.setText(activity.getString(isCard ? R.string.crispy_art_slot_card : R.string.crispy_art_slot_backdrop));
+        tabBackdrop.setTypeface(!isCard || tabBackdrop.hasFocus() ? asapBold : asapRegular);
+        tabBackdrop.setTextColor(colorTextPrimary);
+        tabBackdrop.setAlpha(!isCard || tabBackdrop.hasFocus() ? 1f : OneLightTokens.QUIET_ALPHA);
 
         boolean showMatch = SteamGridDbKeyStore.hasKey(activity)
                 && (!activeSgdbMatchLabel.isEmpty() || !pendingSgdbChoices.isEmpty());
@@ -1073,24 +1090,26 @@ public final class GameArtworkPickerOverlay {
         if (statusView == null) return;
         int unprobed = countUnprobedCandidates();
         int totalChoices = validByKey.size() + unprobed + (currentPinnedUri != null ? 1 : 0);
+        choiceCountView.setText(totalChoices + (totalChoices == 1 ? " choice" : " choices"));
         StringBuilder sb = new StringBuilder();
-        sb.append(totalChoices).append(totalChoices == 1 ? " choice" : " choices");
 
         TileHandle focused = getFocusedTile();
         if (focused != null && focused.mode == ArtworkOverridesStore.Choice.Mode.PINNED) {
             String src = focused.source != null ? focused.source.label : "Current";
-            sb.append(" \u00B7 ").append(src);
+            sb.append(src);
             if (focused.width > 0 && focused.height > 0) {
                 sb.append(" (").append(focused.width).append("\u00D7").append(focused.height).append(")");
             }
         } else if (focused != null) {
-            sb.append(" \u00B7 ").append(focused.sourceLabel);
+            sb.append(focused.sourceLabel);
         }
 
         if (pendingProbes > 0 || sgdbLoading) {
-            sb.append(" \u00B7 Loading\u2026");
+            if (sb.length() != 0) sb.append(" \u00B7 ");
+            sb.append("Loading\u2026");
         } else if (totalChoices == 0) {
-            sb.append(" \u00B7 ").append(activity.getString(R.string.crispy_art_no_more));
+            if (sb.length() != 0) sb.append(" \u00B7 ");
+            sb.append(activity.getString(R.string.crispy_art_no_more));
         }
 
         statusView.setText(sb.toString());
@@ -1267,6 +1286,7 @@ public final class GameArtworkPickerOverlay {
             focusRing.setVisibility(hasFocus ? View.VISIBLE : View.INVISIBLE);
             if (hasFocus) {
                 lastFocusedUri.put(activeSlot, focusedKeyFor(handle));
+                tabGlow.returnToRow(currentGame.platform.glowColor);
                 v.post(() -> {
                     if (showing && v.hasFocus()) {
                         int centered = v.getLeft() + v.getWidth() / 2 - scrollView.getWidth() / 2;

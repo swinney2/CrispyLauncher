@@ -120,6 +120,7 @@ public final class GameContextMenuOverlay {
         TextView titleTv = new TextView(activity);
         titleTv.setText(game.title);
         titleTv.setTextAppearance(R.style.TextAppearance_Crispy_SectionTitle);
+        titleTv.setTextSize(23f);
         titleTv.setMaxLines(1);
         titleCol.addView(titleTv);
 
@@ -167,8 +168,11 @@ public final class GameContextMenuOverlay {
         for (View row : rows) {
             row.setBackground(null);
             row.setAlpha(OneLightTokens.QUIET_ALPHA);
+            TextView label = (TextView) ((LinearLayout) row).getChildAt(1);
+            OneLightPanelLayout.styleAction(label, false);
             row.setOnFocusChangeListener((v, hasFocus) -> {
                 v.setAlpha(hasFocus ? 1f : OneLightTokens.QUIET_ALPHA);
+                OneLightPanelLayout.styleAction(label, hasFocus);
                 if (hasFocus) {
                     menuGlow.focusOn(v, OneLightGlowDrawable.Preset.MENU, menuColor);
                 }
@@ -223,7 +227,7 @@ public final class GameContextMenuOverlay {
 
         row.setOnClickListener(v -> onClick.run());
         LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, Math.round(40f * dp));
+                ViewGroup.LayoutParams.MATCH_PARENT, Math.round(45f * dp));
         rowLp.topMargin = Math.round(2f * dp);
         parent.addView(row, rowLp);
         return row;

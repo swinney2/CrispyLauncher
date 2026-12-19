@@ -93,30 +93,11 @@ public final class WifiQuickPanelOverlay {
         panelHost.addView(panel, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        // Header: Wi-Fi icon + "Network" / "Wi-Fi"
-        LinearLayout header = new LinearLayout(activity);
-        header.setOrientation(LinearLayout.HORIZONTAL);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(0, 0, 0, Math.round(12f * dp));
-
-        ImageView headerIcon = new ImageView(activity);
-        headerIcon.setImageResource(R.drawable.ic_crispy_wifi);
-        header.addView(headerIcon, new LinearLayout.LayoutParams(Math.round(22f * dp), Math.round(22f * dp)));
-
-        TextView headerTitle = new TextView(activity);
-        headerTitle.setText(status.headerTitle);
-        headerTitle.setTextAppearance(R.style.TextAppearance_Crispy_SectionTitle);
-        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        hlp.leftMargin = Math.round(12f * dp);
-        header.addView(headerTitle, hlp);
-        panel.addView(header);
-
-        // Primary connection info
-        TextView primaryLine = new TextView(activity);
-        primaryLine.setText(status.primaryLine);
-        primaryLine.setTextAppearance(R.style.TextAppearance_Crispy_Body);
-        panel.addView(primaryLine);
+        TextView title = new TextView(activity);
+        title.setText(status.primaryLine);
+        title.setTextAppearance(R.style.TextAppearance_Crispy_SectionTitle);
+        title.setTextSize(23f);
+        panel.addView(title);
 
         TextView secondaryLine = new TextView(activity);
         secondaryLine.setText(status.secondaryLine);
@@ -146,6 +127,7 @@ public final class WifiQuickPanelOverlay {
         TextView btnLabel = new TextView(activity);
         btnLabel.setText(R.string.crispy_network_settings);
         btnLabel.setTextAppearance(R.style.TextAppearance_Crispy_Body);
+        OneLightPanelLayout.styleAction(btnLabel, true);
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         blp.leftMargin = Math.round(12f * dp);
         settingsBtn.addView(btnLabel, blp);
@@ -200,12 +182,10 @@ public final class WifiQuickPanelOverlay {
     }
 
     private static final class NetworkStatus {
-        final String headerTitle;
         final String primaryLine;
         final String secondaryLine;
 
-        NetworkStatus(String headerTitle, String primaryLine, String secondaryLine) {
-            this.headerTitle = headerTitle;
+        NetworkStatus(String primaryLine, String secondaryLine) {
             this.primaryLine = primaryLine;
             this.secondaryLine = secondaryLine;
         }
@@ -215,19 +195,19 @@ public final class WifiQuickPanelOverlay {
     private static NetworkStatus readNetworkStatus(Context context) {
         ConnectivityManager cm = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
         if (cm == null) {
-            return new NetworkStatus("Network", "Status unavailable", "Open system settings to configure");
+            return new NetworkStatus("Network status unavailable", "Open system settings to configure");
         }
         Network active = cm.getActiveNetwork();
         NetworkCapabilities caps = active != null ? cm.getNetworkCapabilities(active) : null;
         if (caps == null) {
-            return new NetworkStatus("Wi-Fi", "Offline", "No active network connection");
+            return new NetworkStatus("Wi-Fi offline", "No active network connection");
         }
 
         boolean validated = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
         String internetText = validated ? "Internet connected" : "Connected (no internet check)";
 
         if (caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) {
-            return new NetworkStatus("Ethernet", "Wired connection", internetText);
+            return new NetworkStatus("Ethernet connected", internetText);
         }
         if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
             String ssidLabel = "Wi-Fi connected";
@@ -253,8 +233,8 @@ public final class WifiQuickPanelOverlay {
             } catch (SecurityException ignored) {
             }
             String sub = signalLabel.isEmpty() ? internetText : signalLabel + " \u00B7 " + internetText;
-            return new NetworkStatus("Wi-Fi", ssidLabel, sub);
+            return new NetworkStatus(ssidLabel, sub);
         }
-        return new NetworkStatus("Network", "Connected", internetText);
+        return new NetworkStatus("Network connected", internetText);
     }
 }

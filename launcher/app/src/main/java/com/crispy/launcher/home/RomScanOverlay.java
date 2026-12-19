@@ -3,6 +3,9 @@ package com.crispy.launcher.home;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.res.ColorStateList;
+import android.graphics.drawable.ClipDrawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
@@ -11,11 +14,13 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import com.crispy.launcher.games.ConsolePlatform;
 import com.crispy.launcher.games.GameEntry;
 import com.crispy.launcher.games.GameLibraryStore;
 import com.crispy.launcher.games.RomScanner;
@@ -24,7 +29,9 @@ import com.crispy.launcher.media.ArtPreloader;
 import com.gathin.tvhome.R;
 
 import java.io.File;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.Locale;
 
 /**
@@ -106,20 +113,23 @@ public final class RomScanOverlay {
         tlp.topMargin = Math.round(10f * dp);
         panel.addView(title, tlp);
 
-        TextView source = new TextView(activity);
-        source.setText(label);
-        source.setTextAppearance(R.style.TextAppearance_Crispy_Caption);
-        panel.addView(source);
-
         ProgressBar bar = new ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal);
         bar.setIndeterminate(true);
-        ColorStateList scanColor = ColorStateList.valueOf(0xFFA8C8FF);
-        bar.setProgressTintList(scanColor);
-        bar.setIndeterminateTintList(scanColor);
-
+        bar.setIndeterminateTintList(ColorStateList.valueOf(0xFFA8C8FF));
+        GradientDrawable track = new GradientDrawable();
+        track.setColor(0xFF1C2030);
+        track.setCornerRadius(6f * dp);
+        GradientDrawable ribbon = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{0xFFD97671, 0xFFE2B88A, 0xFF9D83E0, 0xFF78B9EB, 0xFF8AD3BA});
+        ribbon.setCornerRadius(6f * dp);
+        LayerDrawable progress = new LayerDrawable(new android.graphics.drawable.Drawable[]{
+                track, new ClipDrawable(ribbon, Gravity.START, ClipDrawable.HORIZONTAL)});
+        progress.setId(0, android.R.id.background);
+        progress.setId(1, android.R.id.progress);
+        bar.setProgressDrawable(progress);
 
         TextView progressText = new TextView(activity);
-        progressText.setText(R.string.crispy_preparing_scan);
+        progressText.setText(activity.getString(R.string.crispy_preparing_scan) + " · " + label);
         progressText.setGravity(Gravity.CENTER);
         progressText.setTextAppearance(R.style.TextAppearance_Crispy_Caption);
         LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
@@ -140,7 +150,7 @@ public final class RomScanOverlay {
         actionBtn.setId(View.generateViewId());
         actionBtn.setText(R.string.crispy_cancel_scan);
         actionBtn.setTextAppearance(R.style.TextAppearance_Crispy_Body);
-        actionBtn.setTypeface(activity.getResources().getFont(R.font.asap_bold));
+        OneLightPanelLayout.styleAction(actionBtn, true);
         actionBtn.setGravity(Gravity.CENTER);
         actionBtn.setPadding(Math.round(24f * dp), Math.round(10f * dp), Math.round(24f * dp), Math.round(10f * dp));
         actionBtn.setFocusable(true);
@@ -169,19 +179,24 @@ public final class RomScanOverlay {
         FrameLayout.LayoutParams bottomParams = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        bottomParams.bottomMargin = Math.round(22f * dp);
+        bottomParams.bottomMargin = Math.round(14f * dp);
+        LinearLayout consoles = new LinearLayout(activity);
+        consoles.setGravity(Gravity.CENTER);
+        consoles.setVisibility(View.GONE);
+        bottom.addView(consoles, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Math.round(44f * dp)));
         int barMargin = Math.round(48f * dp);
         LinearLayout.LayoutParams barParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, Math.round(12f * dp));
         barParams.setMarginStart(barMargin);
         barParams.setMarginEnd(barMargin);
-        barParams.bottomMargin = Math.round(30f * dp);
+        barParams.bottomMargin = Math.round(18f * dp);
         bottom.addView(bar, barParams);
         bottom.addView(actionBtn);
         scrim.addView(bottom, bottomParams);
         scrim.addOnLayoutChangeListener((view, left, top, right, end,
                 oldLeft, oldTop, oldRight, oldEnd) -> {
-            if (end - top != oldEnd - oldTop) panel.setTranslationY((end - top) * 0.22f);
+            if (end - top != oldEnd - oldTop) panel.setTranslationY((end - top) * 0.19f);
         });
         actionBtn.setOnFocusChangeListener((view, hasFocus) -> {
             if (hasFocus) glow.focusOn(view, OneLightGlowDrawable.Preset.SMALL, 0xFFA8C8FF);
@@ -205,9 +220,8 @@ public final class RomScanOverlay {
                     bar.setIndeterminate(false);
                     bar.setMax(p.totalFiles);
                     bar.setProgress(p.scannedFiles);
-                    int pct = Math.round(100f * p.scannedFiles / p.totalFiles);
-                    progressText.setText(String.format(Locale.US, "%d of %d files scanned (%d%%)",
-                            p.scannedFiles, p.totalFiles, pct));
+                    progressText.setText(String.format(Locale.US, "%,d of %,d files · %s",
+                            p.scannedFiles, p.totalFiles, label));
                 }
                 countsText.setText(String.format(Locale.US, "%d matched  \u00B7  %d need review  \u00B7  %d skipped",
                         p.matchedCount, p.reviewCount, p.skippedCount));
@@ -220,6 +234,18 @@ public final class RomScanOverlay {
                 activeScanner = null;
                 if (matched != null && !matched.isEmpty()) {
                     ArtPreloader.warmLibraryInBackground(activity, matched);
+                    Set<ConsolePlatform> found = new LinkedHashSet<>();
+                    for (GameEntry game : matched) found.add(game.platform);
+                    for (ConsolePlatform platform : found) {
+                        ImageView icon = new ImageView(activity);
+                        icon.setImageResource(platform.iconRes);
+                        icon.setContentDescription(platform.displayName);
+                        icon.setColorFilter(platform.glowColor != 0 ? platform.glowColor : 0xFFA8C8FF);
+                        LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(
+                                0, Math.round(32f * dp), 1f);
+                        consoles.addView(icon, iconParams);
+                    }
+                    consoles.setVisibility(View.VISIBLE);
                 }
                 title.setText(cancelled ? R.string.crispy_scan_cancelled : R.string.crispy_scan_complete);
                 if (finalP.totalFiles == 0 && !cancelled) {
