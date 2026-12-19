@@ -5,10 +5,15 @@ import android.content.Context;
 import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.ColorFilter;
 import android.graphics.LinearGradient;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffColorFilter;
+import android.graphics.RadialGradient;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
@@ -25,6 +30,7 @@ import com.crispy.launcher.media.GlassContrastMath;
 import com.gathin.tvhome.R;
 
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
 
 /**
@@ -48,12 +54,19 @@ public final class TaperedCarouselView extends View {
 
     private static final float CARD_ASPECT_HEIGHT_RATIO = 0.62f;
     private static final long STEP_ANIM_MS = 160L;
+    private static final int[] OUTSIDE_IN_SLOTS = {-3, 3, -2, 2, -1, 1, 0};
 
     private final List<HomeItem> items = new ArrayList<>();
     private final Paint cardFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint focusStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint focusDotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint artPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final Paint railLightPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RadialGradient railLight = new RadialGradient(0f, 0f, 1f,
+            new int[]{0xFFFFFFFF, 0x8CFFFFFF, 0x00FFFFFF}, new float[]{0f, 0.42f, 1f},
+            Shader.TileMode.CLAMP);
+    private final IdentityHashMap<HomeItem, ColorFilter> railColors = new IdentityHashMap<>();
+    private boolean oneLightRail;
     private final Paint artScrimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint progressTrackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint progressFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -161,6 +174,13 @@ public final class TaperedCarouselView extends View {
         this.listener = listener;
     }
 
+    public void setOneLightRail() {
+        oneLightRail = true;
+        railLightPaint.setShader(railLight);
+        refreshRailColors();
+        invalidate();
+    }
+
     public void setItems(List<HomeItem> newItems, int initialIndex, String emptyHint) {
         if (slideAnimator != null) {
             slideAnimator.cancel();
@@ -240,6 +260,7 @@ public final class TaperedCarouselView extends View {
     public void setReorderMode(boolean active) {
         if (this.reorderMode == active) return;
         this.reorderMode = active;
+        if (!active) refreshRailColors();
         invalidate();
     }
 
@@ -274,7 +295,37 @@ public final class TaperedCarouselView extends View {
     }
 
     public void notifyArtworkUpdated() {
+        refreshRailColors();
         invalidate();
+    }
+
+    private void refreshRailColors() {
+        if (!oneLightRail) return;
+        railColors.clear();
+        for (int slot : OUTSIDE_IN_SLOTS) {
+            int index = CarouselMath.resolveSlotIndex(selectedIndex, slot, items.size());
+            if (index < 0) continue;
+            HomeItem item = items.get(index);
+            int tint = item.consoleGlowColor != 0 ? item.consoleGlowColor : item.backdropTintColor;
+            Bitmap art = item.artworkBitmap;
+            if (art != null && !art.isRecycled() && art.getConfig() != Bitmap.Config.HARDWARE) {
+                // Sample a few points once when artwork changes, outside the drawing loop.
+                int red = 0, green = 0, blue = 0;
+                for (int x = 1; x <= 3; x++) {
+                    for (int y = 1; y <= 3; y++) {
+                        int pixel = art.getPixel(art.getWidth() * x / 4, art.getHeight() * y / 4);
+                        red += Color.red(pixel);
+                        green += Color.green(pixel);
+                        blue += Color.blue(pixel);
+                    }
+                }
+                tint = Color.rgb(red / 9, green / 9, blue / 9);
+            }
+            int peak = Math.max(1, Math.max(Color.red(tint), Math.max(Color.green(tint), Color.blue(tint))));
+            int color = tint == 0 ? 0xFFE8EEF7 : Color.rgb(
+                    Color.red(tint) * 255 / peak, Color.green(tint) * 255 / peak, Color.blue(tint) * 255 / peak);
+            railColors.put(item, new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
+        }
     }
 
     public List<HomeItem> getItemsSnapshot() {
@@ -282,8 +333,11 @@ public final class TaperedCarouselView extends View {
     }
 
     private void notifyFocusedItem() {
+        refreshRailColors();
+        HomeItem item = getSelectedItem();
+        if (oneLightRail) setContentDescription(item == null ? emptyMessage : item.title);
         if (listener != null) {
-            listener.onFocusChangedItem(getSelectedItem());
+            listener.onFocusChangedItem(item);
         }
     }
 
@@ -323,11 +377,14 @@ public final class TaperedCarouselView extends View {
         float centerH = Math.min(144f * dp, Math.max(108f * dp, centerW * CARD_ASPECT_HEIGHT_RATIO));
         float centerY = getPaddingTop() + focusStrokeWidth + centerH * 0.5f;
         if (ribbon != null) return; // The ribbon draws the icons, and the hero title names the console.
+        if (oneLightRail && !reorderMode) {
+            drawOneLightRail(canvas, centerX, centerY, centerW, centerH, focused);
+            return;
+        }
         int cardFill = GlassContrastMath.cardFill(effFrosted, effOpacity);
 
-        int[] drawOrder = {-3, 3, -2, 2, -1, 1, 0};
         // Draw outer cards first (-3, +3, -2, +2, -1, +1), then center card (0) on top.
-        for (int slot : drawOrder) {
+        for (int slot : OUTSIDE_IN_SLOTS) {
             int itemIdx = CarouselMath.resolveSlotIndex(selectedIndex, slot, items.size());
             if (itemIdx < 0) continue;
 
@@ -352,7 +409,7 @@ public final class TaperedCarouselView extends View {
             if (item.artworkBitmap != null && !item.artworkBitmap.isRecycled()) {
                 // Sharp artwork cards keep their clean rounded crop with the wider, fainter shadow.
                 CrispyGlassSurface.drawShadowOnly(canvas, cardRect, r, dp, artFade, false, glassScratch);
-                drawArtworkCardContent(canvas, item, cardRect, r, scale, artFade);
+                drawArtworkCardContent(canvas, item, cardRect, r, scale, artFade, true);
             } else {
                 CrispyGlassSurface.drawGlassRect(canvas, cardRect, r, dp, false, cardFill, glassFade,
                         false, focusStrokeWidth, glassScratch);
@@ -381,7 +438,57 @@ public final class TaperedCarouselView extends View {
         }
     }
 
-    private void drawArtworkCardContent(Canvas canvas, HomeItem item, RectF rect, float radius, float scale, float alpha) {
+    private void drawOneLightRail(Canvas canvas, float centerX, float centerY, float centerW,
+            float centerH, boolean focused) {
+        float railWidth = getRootView().getWidth();
+        for (int pass = 0; pass < 2; pass++) {
+            for (int slot : OUTSIDE_IN_SLOTS) {
+                int index = CarouselMath.resolveSlotIndex(selectedIndex, slot, items.size());
+                if (index < 0) continue;
+                HomeItem item = items.get(index);
+                float position = slot + slideOffset;
+                float distance = Math.abs(position);
+                float scale = CarouselMath.scaleForDistance(distance);
+                float x = centerX + CarouselMath.centerOffsetX(position, centerW, cardGap);
+                Bitmap bitmap = item.artworkBitmap;
+                boolean hasArt = bitmap != null && !bitmap.isRecycled();
+                float alpha = hasArt ? CarouselMath.artworkFadeForDistance(distance)
+                        : CarouselMath.contentFadeForDistance(distance);
+                if (alpha <= 0.01f) continue;
+                if (pass == 0) {
+                    float width = centerW * (0.78f + OneLightTokens.CARD_BLEED_REACH);
+                    float height = centerH * 0.86f * (0.64f + scale * 0.36f);
+                    shaderMatrix.setScale(width, height);
+                    shaderMatrix.postTranslate(x, centerY);
+                    railLight.setLocalMatrix(shaderMatrix);
+                    railLightPaint.setColorFilter(railColors.get(item));
+                    float strength = (hasArt ? OneLightTokens.CARD_BLEED : 0.34f)
+                            * (focused ? 1f : 0.72f);
+                    railLightPaint.setAlpha(Math.round(255f * alpha * strength));
+                    canvas.drawRect(x - width, centerY - height, x + width, centerY + height, railLightPaint);
+                    continue;
+                }
+                if (hasArt) {
+                    float width = railWidth * 0.196f * OneLightTokens.CARD_SIZE * scale;
+                    float height = width * CARD_ASPECT_HEIGHT_RATIO;
+                    cardRect.set(x - width * 0.5f, centerY - height * 0.5f,
+                            x + width * 0.5f, centerY + height * 0.5f);
+                    drawArtworkCardContent(canvas, item, cardRect, cardRadius * scale, scale, alpha, false);
+                } else if (item.icon != null) {
+                    float size = railWidth * 0.103f * OneLightTokens.FILLED_ICON_SIZE * scale;
+                    float y = centerY - railWidth * 0.00816f * scale;
+                    iconBounds.set(Math.round(x - size * 0.5f), Math.round(y - size * 0.5f),
+                            Math.round(x + size * 0.5f), Math.round(y + size * 0.5f));
+                    item.icon.setBounds(iconBounds);
+                    item.icon.setAlpha(Math.round(255f * alpha));
+                    item.icon.draw(canvas);
+                }
+            }
+        }
+    }
+
+    private void drawArtworkCardContent(Canvas canvas, HomeItem item, RectF rect, float radius,
+            float scale, float alpha, boolean showLabel) {
         Bitmap bmp = item.artworkBitmap;
         int contentAlpha = Math.round(255f * alpha);
 
@@ -444,6 +551,11 @@ public final class TaperedCarouselView extends View {
             canvas.drawBitmap(bmp, artSrcRect, rect, artPaint);
         }
 
+        if (!showLabel && item.progressFraction < 0f) {
+            canvas.restore();
+            return;
+        }
+
         // Local bottom text scrim for guaranteed contrast over bright artwork (cached shader, zero allocs).
         float scrimTop = rect.top + rect.height() * 0.48f;
         shaderMatrix.setScale(1f, Math.max(1f, rect.bottom - scrimTop));
@@ -474,13 +586,15 @@ public final class TaperedCarouselView extends View {
             textBottom = barTop - 6f * dp * scale;
         }
 
-        labelPaint.setTextSize(baseLabelSize * scale);
-        labelPaint.setAlpha(contentAlpha);
-        labelPaint.setTextAlign(Paint.Align.LEFT);
-        float maxW = Math.max(0f, rect.width() - padH * 2f);
-        CharSequence ellipsized = TextUtils.ellipsize(item.title, labelPaint, maxW, TextUtils.TruncateAt.END);
-        canvas.drawText(ellipsized, 0, ellipsized.length(), rect.left + padH, textBottom - labelPaint.descent(), labelPaint);
-        labelPaint.setTextAlign(Paint.Align.CENTER);
+        if (showLabel) {
+            labelPaint.setTextSize(baseLabelSize * scale);
+            labelPaint.setAlpha(contentAlpha);
+            labelPaint.setTextAlign(Paint.Align.LEFT);
+            float maxW = Math.max(0f, rect.width() - padH * 2f);
+            CharSequence ellipsized = TextUtils.ellipsize(item.title, labelPaint, maxW, TextUtils.TruncateAt.END);
+            canvas.drawText(ellipsized, 0, ellipsized.length(), rect.left + padH, textBottom - labelPaint.descent(), labelPaint);
+            labelPaint.setTextAlign(Paint.Align.CENTER);
+        }
 
         canvas.restore();
     }
@@ -595,7 +709,7 @@ public final class TaperedCarouselView extends View {
         if (slideAnimator != null) slideAnimator.cancel();
         float startOffset = slideOffset + delta;
         slideAnimator = ValueAnimator.ofFloat(startOffset, 0f);
-        slideAnimator.setDuration(STEP_ANIM_MS);
+        slideAnimator.setDuration(oneLightRail ? OneLightTokens.SLIDE_MS : STEP_ANIM_MS);
         slideAnimator.setInterpolator(new DecelerateInterpolator());
         slideAnimator.addUpdateListener(anim -> {
             slideOffset = (float) anim.getAnimatedValue();

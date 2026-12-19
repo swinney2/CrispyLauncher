@@ -12,6 +12,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.Settings;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
@@ -31,6 +32,9 @@ import com.crispy.launcher.home.GameArtworkPickerOverlay;
 import com.crispy.launcher.home.GameContextMenuOverlay;
 import com.crispy.launcher.home.GlassLightSource;
 import com.crispy.launcher.home.HomeItem;
+import com.crispy.launcher.home.OneLightGlowDrawable;
+import com.crispy.launcher.home.OneLightGlowLayerView;
+import com.crispy.launcher.home.OneLightTokens;
 import com.crispy.launcher.home.TaperedCarouselView;
 import com.crispy.launcher.media.ArtPreloader;
 import com.crispy.launcher.media.ArtworkSlot;
@@ -90,11 +94,9 @@ public final class ConsoleLibraryActivity extends Activity {
     private View btnEmptyAddFolder;
     private FrameLayout overlayHost;
 
-    private Typeface interRegular;
-    private Typeface interBold;
+    private Typeface asapRegular;
+    private Typeface asapBold;
     private int colorTextPrimary;
-    private int colorTextSecondary;
-    private int colorTextMuted;
     private float dp;
 
     private FilterMode currentFilter = FilterMode.ALL;
@@ -121,11 +123,9 @@ public final class ConsoleLibraryActivity extends Activity {
         settingsStore = new SettingsPrefsStore(this);
 
         dp = getResources().getDisplayMetrics().density;
-        interRegular = getResources().getFont(R.font.inter_regular);
-        interBold = getResources().getFont(R.font.inter_bold);
+        asapRegular = getResources().getFont(R.font.asap_regular);
+        asapBold = getResources().getFont(R.font.asap_bold);
         colorTextPrimary = getResources().getColor(R.color.crispy_color_text_primary, null);
-        colorTextSecondary = getResources().getColor(R.color.crispy_color_text_secondary, null);
-        colorTextMuted = getResources().getColor(R.color.crispy_color_text_muted, null);
 
         backdropHelper = new CrossfadeBackdropHelper(
                 findViewById(R.id.crispy_lib_backdrop_back),
@@ -160,13 +160,45 @@ public final class ConsoleLibraryActivity extends Activity {
         overlayHost = findViewById(R.id.crispy_lib_overlay);
 
         carousel.setGlassLightSource(glassLightSource);
-        CrispyGlassSurface.applyHeaderButton(btnBack, this, settingsStore, glassLightSource);
-        CrispyGlassSurface.applyFilterPill(filterAll, this, settingsStore, glassLightSource);
-        CrispyGlassSurface.applyFilterPill(filterFavorites, this, settingsStore, glassLightSource);
-        CrispyGlassSurface.applyFilterPill(filterRecent, this, settingsStore, glassLightSource);
-        CrispyGlassSurface.applyFilterPill(toggleHacks, this, settingsStore, glassLightSource);
-        CrispyGlassSurface.applyButton(btnAddFolderTop, this, settingsStore, glassLightSource);
-        CrispyGlassSurface.applyButton(btnEmptyAddFolder, this, settingsStore, glassLightSource);
+        carousel.setOneLightRail();
+        OneLightGlowLayerView glow = findViewById(R.id.crispy_lib_glow);
+        int color = platform.glowColor != 0 ? platform.glowColor : platform.backdropTint;
+        for (View control : new View[]{btnBack, filterAll, filterFavorites, filterRecent,
+                toggleHacks, btnAddFolderTop, btnEmptyAddFolder}) {
+            control.setBackground(null);
+            control.setOnFocusChangeListener((v, hasFocus) -> {
+                float scale = hasFocus ? OneLightTokens.FOCUS_TEXT_SCALE : 1f;
+                v.animate().scaleX(scale).scaleY(scale).setDuration(OneLightTokens.TEXT_FADE_MS / 2L).start();
+                updateFilterTabVisuals();
+                if (hasFocus) {
+                    glow.focusOn(v, v == btnEmptyAddFolder
+                            ? OneLightGlowDrawable.Preset.ACTION : OneLightGlowDrawable.Preset.SMALL, color);
+                } else {
+                    v.post(() -> {
+                        View focused = mainContent.findFocus();
+                        if (focused == null || focused == carousel || azIndexContainer.findFocus() != null) {
+                            glow.returnToRow(color);
+                        }
+                    });
+                }
+            });
+        }
+        carousel.setOnFocusChangeListener((view, hasFocus) -> {
+            if (hasFocus) glow.returnToRow(color);
+        });
+        heroTitle.setLetterSpacing(0f);
+        heroSubtitle.setTextColor(colorTextPrimary);
+        heroSubtitle.setAlpha(OneLightTokens.SUBTITLE_ALPHA);
+        mainContent.addOnLayoutChangeListener((view, left, top, right, bottom,
+                oldLeft, oldTop, oldRight, oldBottom) -> {
+            int width = right - left;
+            if (width <= 0 || width == oldRight - oldLeft) return;
+            int maxTitleSize = Math.max(2, Math.round(width * OneLightTokens.TITLE_SIZE_CQW / 100f));
+            heroTitle.setAutoSizeTextTypeUniformWithConfiguration(maxTitleSize / 2, maxTitleSize,
+                    1, TypedValue.COMPLEX_UNIT_PX);
+        });
+        ImageView emptyIcon = findViewById(R.id.crispy_lib_empty_icon);
+        emptyIcon.setImageResource(platform.iconRes);
         consoleIcon.setImageResource(platform.iconRes);
         consoleName.setText(platform.displayName);
 
@@ -398,12 +430,14 @@ public final class ConsoleLibraryActivity extends Activity {
         styleFilterTab(filterAll, currentFilter == FilterMode.ALL);
         styleFilterTab(filterFavorites, currentFilter == FilterMode.FAVORITES);
         styleFilterTab(filterRecent, currentFilter == FilterMode.RECENT);
+        styleFilterTab(toggleHacks, false);
     }
 
     private void styleFilterTab(TextView tab, boolean selected) {
         tab.setSelected(selected);
-        tab.setTypeface(selected ? interBold : interRegular);
-        tab.setTextColor(selected ? colorTextPrimary : colorTextSecondary);
+        tab.setTypeface(selected || tab.hasFocus() ? asapBold : asapRegular);
+        tab.setTextColor(colorTextPrimary);
+        tab.setAlpha(selected || tab.hasFocus() ? 1f : OneLightTokens.QUIET_ALPHA);
     }
 
     private void refreshLibrary(boolean requestInitialFocus) {
@@ -508,12 +542,12 @@ public final class ConsoleLibraryActivity extends Activity {
             TextView tv = new TextView(this);
             tv.setId(View.generateViewId());
             tv.setText(letter);
-            tv.setTypeface(interRegular);
+            tv.setTypeface(asapRegular);
             tv.setTextSize(12f);
             tv.setIncludeFontPadding(false);
-            tv.setTextColor(colorTextMuted);
+            tv.setTextColor(colorTextPrimary);
             tv.setGravity(Gravity.CENTER);
-            tv.setAlpha(available ? 1f : 0.32f);
+            tv.setAlpha(available ? 0.65f : 0.20f);
             tv.setBackgroundResource(R.drawable.crispy_row_tab_focus_bg);
             tv.setFocusable(available);
             tv.setEnabled(available);
@@ -564,9 +598,9 @@ public final class ConsoleLibraryActivity extends Activity {
         String activeLetter = item != null ? GameLibraryStore.indexLetterFor(item.title) : "";
         for (TextView tv : azLetterViews) {
             boolean match = activeLetter.equals(tv.getTag());
-            tv.setTypeface(match ? interBold : interRegular);
+            tv.setTypeface(match ? asapBold : asapRegular);
             tv.setTextSize(match ? 14f : 12f);
-            tv.setTextColor(match ? colorTextPrimary : colorTextSecondary);
+            tv.setAlpha(match ? 1f : tv.isEnabled() ? 0.65f : 0.20f);
         }
     }
 

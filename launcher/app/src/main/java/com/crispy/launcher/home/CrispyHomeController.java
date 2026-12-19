@@ -99,7 +99,6 @@ public final class CrispyHomeController {
     private final Typeface interRegular;
     private final Typeface interBold;
     private final int colorTextPrimary;
-    private final int colorTextSecondary;
     private final int colorTextMuted;
     private final int defaultBackdropColor;
     private final float dp;
@@ -157,6 +156,7 @@ public final class CrispyHomeController {
         });
         carousel = activity.findViewById(R.id.crispy_carousel);
         carousel.setGlassLightSource(glassLightSource);
+        carousel.setOneLightRail();
         CrispyGlassSurface.applyHeaderButton(btnSearch, activity, settingsStore, glassLightSource);
         CrispyGlassSurface.applyHeaderButton(btnWifi, activity, settingsStore, glassLightSource);
         CrispyGlassSurface.applyHeaderButton(btnSettings, activity, settingsStore, glassLightSource);
@@ -166,7 +166,8 @@ public final class CrispyHomeController {
         interRegular = activity.getResources().getFont(R.font.asap_regular);
         interBold = activity.getResources().getFont(R.font.asap_bold);
         colorTextPrimary = activity.getResources().getColor(R.color.crispy_color_text_primary, null);
-        colorTextSecondary = activity.getResources().getColor(R.color.crispy_color_text_secondary, null);
+        heroSubtitle.setTextColor(colorTextPrimary);
+        heroTitle.setLetterSpacing(0f);
         colorTextMuted = activity.getResources().getColor(R.color.crispy_color_text_muted, null);
         defaultBackdropColor = activity.getResources().getColor(R.color.crispy_color_bg, null);
         heroSubtitle.setAlpha(OneLightTokens.SUBTITLE_ALPHA);
@@ -986,7 +987,7 @@ public final class CrispyHomeController {
             TextView tab = entry.getValue();
             boolean isFocused = tab.hasFocus();
             tab.setTypeface(isActive || isFocused ? interBold : interRegular);
-            tab.setTextColor(isActive || isFocused ? colorTextPrimary : colorTextSecondary);
+            tab.setTextColor(colorTextPrimary);
             tab.setAlpha(isFocused ? 1f : isActive && !headerFocused ? 1f
                     : isActive ? Math.max(0.75f, OneLightTokens.QUIET_ALPHA) : OneLightTokens.QUIET_ALPHA);
             float targetScale = isFocused ? OneLightTokens.FOCUS_TEXT_SCALE : 1f;

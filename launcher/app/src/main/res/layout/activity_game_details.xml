@@ -21,26 +21,29 @@
         android:contentDescription="@null"
         android:scaleType="centerCrop" />
 
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#99000000" />
+
     <!-- Unclipped seamless glow behind Back and Details action buttons -->
     <com.crispy.launcher.home.OneLightGlowLayerView
         android:id="@+id/crispy_details_glow"
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
-    <RelativeLayout
+    <FrameLayout
+        android:id="@+id/crispy_details_content"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:paddingStart="@dimen/crispy_safe_margin_horizontal"
-        android:paddingTop="@dimen/crispy_safe_margin_vertical"
-        android:paddingEnd="@dimen/crispy_safe_margin_horizontal"
-        android:paddingBottom="@dimen/crispy_safe_margin_vertical">
+        android:layout_height="match_parent">
 
         <!-- Header: Back + Platform name (no duplicate top-right favorite star per spec) -->
         <LinearLayout
             android:id="@+id/crispy_details_header"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_alignParentTop="true"
+            android:layout_marginStart="@dimen/crispy_safe_margin_horizontal"
+            android:layout_marginTop="@dimen/crispy_safe_margin_vertical"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
@@ -74,7 +77,6 @@
             android:id="@+id/crispy_details_actions"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_alignParentBottom="true"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
@@ -132,94 +134,75 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Center split: Artwork/Icon card on left, Title & Metadata on right -->
+        <!-- Artwork stays sharp over the softened backdrop. -->
+        <FrameLayout
+            android:id="@+id/crispy_details_art_frame"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/crispy_card_matte_bg"
+            android:clipToOutline="false">
+
+            <ImageView
+                android:id="@+id/crispy_details_art_photo"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="@null"
+                android:scaleType="centerCrop"
+                android:visibility="gone" />
+
+            <ImageView
+                android:id="@+id/crispy_details_art"
+                android:layout_width="84dp"
+                android:layout_height="84dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:scaleType="fitCenter" />
+        </FrameLayout>
+
         <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:layout_above="@id/crispy_details_actions"
-            android:layout_below="@id/crispy_details_header"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingTop="20dp"
-            android:paddingBottom="20dp">
+            android:id="@+id/crispy_details_metadata"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
 
-            <FrameLayout
-                android:id="@+id/crispy_details_art_frame"
-                android:layout_width="0dp"
-                android:layout_height="256dp"
-                android:layout_weight="1.1"
-                android:background="@drawable/crispy_card_matte_bg"
-                android:clipToOutline="false">
-
-                <ImageView
-                    android:id="@+id/crispy_details_art_photo"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:contentDescription="@null"
-                    android:scaleType="centerCrop"
-                    android:visibility="gone" />
-
-                <ImageView
-                    android:id="@+id/crispy_details_art"
-                    android:layout_width="84dp"
-                    android:layout_height="84dp"
-                    android:layout_gravity="center"
-                    android:contentDescription="@null"
-                    android:scaleType="fitCenter" />
-            </FrameLayout>
-
-            <LinearLayout
-                android:layout_width="0dp"
+            <TextView
+                android:id="@+id/crispy_details_title"
+                android:autoSizeTextType="uniform"
+                android:autoSizeMinTextSize="22sp"
+                android:autoSizeMaxTextSize="40sp"
+                android:autoSizeStepGranularity="1sp"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="32dp"
-                android:layout_weight="1"
-                android:orientation="vertical">
+                android:ellipsize="end"
+                android:maxLines="2"
+                android:textAppearance="@style/TextAppearance.Crispy.HeroTitle" />
 
-                <TextView
-                    android:id="@+id/crispy_details_title"
-                    android:autoSizeTextType="uniform"
-                    android:autoSizeMinTextSize="22sp"
-                    android:autoSizeMaxTextSize="40sp"
-                    android:autoSizeStepGranularity="1sp"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxLines="2"
-                    android:textAppearance="@style/TextAppearance.Crispy.HeroTitle" />
+            <TextView
+                android:id="@+id/crispy_details_meta"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:ellipsize="end"
+                android:maxLines="2"
+                android:textAppearance="@style/TextAppearance.Crispy.HeroSubtitle" />
 
-                <TextView
-                    android:id="@+id/crispy_details_meta"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:ellipsize="end"
-                    android:maxLines="2"
-                    android:textAppearance="@style/TextAppearance.Crispy.HeroSubtitle" />
+            <TextView
+                android:id="@+id/crispy_details_description"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:lineSpacingExtra="4dp"
+                android:maxLines="4"
+                android:ellipsize="end"
+                android:visibility="gone"
+                android:textAppearance="@style/TextAppearance.Crispy.Body" />
 
-                <TextView
-                    android:id="@+id/crispy_details_description"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
-                    android:lineSpacingExtra="4dp"
-                    android:maxLines="4"
-                    android:ellipsize="end"
-                    android:visibility="gone"
-                    android:textAppearance="@style/TextAppearance.Crispy.Body" />
-
-                <View
-                    android:layout_width="match_parent"
-                    android:layout_height="1dp"
-                    android:layout_marginTop="16dp"
-                    android:layout_marginBottom="16dp"
-                    android:background="@color/crispy_color_divider" />
-
-                <TextView
-                    android:id="@+id/crispy_details_last_played"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:textAppearance="@style/TextAppearance.Crispy.Body" />
-            </LinearLayout>
+            <TextView
+                android:id="@+id/crispy_details_last_played"
+                android:layout_marginTop="16dp"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textAppearance="@style/TextAppearance.Crispy.Body" />
         </LinearLayout>
-    </RelativeLayout>
+    </FrameLayout>
 </FrameLayout>

@@ -23,6 +23,16 @@
         android:contentDescription="@null"
         android:scaleType="centerCrop" />
 
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#99000000" />
+
+    <com.crispy.launcher.home.OneLightGlowLayerView
+        android:id="@+id/crispy_lib_glow"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
     <!-- Main library content wrapper (Screens 06 & 14) so modal focus traps include A-Z rail -->
     <FrameLayout
         android:id="@+id/crispy_lib_content"
@@ -253,8 +263,10 @@
             android:visibility="gone">
 
             <ImageView
-                android:layout_width="56dp"
-                android:layout_height="56dp"
+                android:id="@+id/crispy_lib_empty_icon"
+                android:layout_width="84dp"
+                android:layout_height="84dp"
+                android:alpha="0.6"
                 android:contentDescription="@null"
                 android:src="@drawable/ic_crispy_folder_add" />
 

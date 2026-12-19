@@ -1,9 +1,13 @@
 package com.crispy.launcher.games;
 
 import android.app.Activity;
+import android.graphics.Typeface;
 import android.os.Bundle;
+import android.util.TypedValue;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.TextView;
@@ -11,6 +15,7 @@ import android.widget.Toast;
 
 import com.crispy.launcher.apps.AppPrefsStore;
 import com.crispy.launcher.home.CrispyGlassSurface;
+import com.crispy.launcher.home.OneLightTokens;
 import com.crispy.launcher.media.ArtPreloader;
 import com.crispy.launcher.media.BackdropBlurRenderer;
 import com.crispy.launcher.media.BackdropOverlay;
@@ -81,8 +86,30 @@ public final class GameDetailsActivity extends Activity {
         artView = findViewById(R.id.crispy_details_art);
         TextView titleView = findViewById(R.id.crispy_details_title);
         lastPlayedView = findViewById(R.id.crispy_details_last_played);
-        View btnStart = findViewById(R.id.crispy_details_start);
-        View btnFav = findViewById(R.id.crispy_details_favorite);
+        View content = findViewById(R.id.crispy_details_content);
+        View metadata = findViewById(R.id.crispy_details_metadata);
+        View actions = findViewById(R.id.crispy_details_actions);
+        content.addOnLayoutChangeListener((view, left, top, right, bottom,
+                oldLeft, oldTop, oldRight, oldBottom) -> {
+            int width = right - left;
+            int height = bottom - top;
+            if (width == oldRight - oldLeft && height == oldBottom - oldTop) return;
+            int artWidth = Math.round(width * 0.196f * OneLightTokens.DETAILS_ART_SIZE);
+            int artHeight = Math.min(Math.round(artWidth * 6.07f / 9.8f), Math.round(height * 0.45f));
+            positionPanel(artFrame, artWidth, artHeight,
+                    Math.round(width * 0.27f - artWidth * 0.5f),
+                    Math.round(height * (22f / 56.25f) - artHeight * 0.5f));
+            positionPanel(metadata, Math.round(width * 0.40f), FrameLayout.LayoutParams.WRAP_CONTENT,
+                    Math.round(width * 0.53f), Math.round(height * 0.185f));
+            positionPanel(actions, Math.round(width * 0.68f), FrameLayout.LayoutParams.WRAP_CONTENT,
+                    Math.round(width * 0.16f),
+                    Math.round(height * (46.6f / 56.25f) - actions.getHeight() * 0.5f));
+            int maxTitleSize = Math.max(2, Math.round(width * 0.037f));
+            titleView.setAutoSizeTextTypeUniformWithConfiguration(maxTitleSize / 2, maxTitleSize,
+                    1, TypedValue.COMPLEX_UNIT_PX);
+        });
+        ViewGroup btnStart = findViewById(R.id.crispy_details_start);
+        ViewGroup btnFav = findViewById(R.id.crispy_details_favorite);
         int actionGlowColor = game.platform.glowColor != 0 ? game.platform.glowColor : game.platform.backdropTint;
         com.crispy.launcher.home.OneLightGlowLayerView glowLayer = findViewById(R.id.crispy_details_glow);
         btnBack.setBackground(null);
@@ -96,7 +123,16 @@ public final class GameDetailsActivity extends Activity {
                 glowLayer.focusOn(v, com.crispy.launcher.home.OneLightGlowDrawable.Preset.SMALL, actionGlowColor);
             }
         });
+        Typeface actionRegular = getResources().getFont(R.font.asap_regular);
+        Typeface actionBold = getResources().getFont(R.font.asap_bold);
         View.OnFocusChangeListener actionFocusScale = (v, hasFocus) -> {
+            ViewGroup action = (ViewGroup) v;
+            action.setAlpha(hasFocus ? 1f : OneLightTokens.QUIET_ALPHA);
+            for (int i = 0; i < action.getChildCount(); i++) {
+                if (action.getChildAt(i) instanceof TextView) {
+                    ((TextView) action.getChildAt(i)).setTypeface(hasFocus ? actionBold : actionRegular);
+                }
+            }
             float targetScale = hasFocus ? com.crispy.launcher.home.OneLightTokens.FOCUS_TEXT_SCALE : 1f;
             v.animate().scaleX(targetScale).scaleY(targetScale)
                     .setDuration(com.crispy.launcher.home.OneLightTokens.TEXT_FADE_MS / 2L).start();
@@ -104,6 +140,16 @@ public final class GameDetailsActivity extends Activity {
                 glowLayer.focusOn(v, com.crispy.launcher.home.OneLightGlowDrawable.Preset.ACTION, actionGlowColor);
             }
         };
+        btnStart.setAlpha(OneLightTokens.QUIET_ALPHA);
+        btnFav.setAlpha(OneLightTokens.QUIET_ALPHA);
+        actions.addOnLayoutChangeListener((view, left, top, right, bottom,
+                oldLeft, oldTop, oldRight, oldBottom) -> {
+            View focused = view.findFocus();
+            if (focused != null) {
+                glowLayer.focusOn(focused, com.crispy.launcher.home.OneLightGlowDrawable.Preset.ACTION,
+                        actionGlowColor, true);
+            }
+        });
         btnStart.setOnFocusChangeListener(actionFocusScale);
         btnFav.setOnFocusChangeListener(actionFocusScale);
         favIcon = findViewById(R.id.crispy_details_favorite_icon);
@@ -140,6 +186,15 @@ public final class GameDetailsActivity extends Activity {
 
         refreshState();
         btnStart.post(btnStart::requestFocus);
+    }
+
+    private static void positionPanel(View view, int width, int height, int left, int top) {
+        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) view.getLayoutParams();
+        params.width = width;
+        params.height = height;
+        params.leftMargin = left;
+        params.topMargin = top;
+        view.setLayoutParams(params);
     }
 
     private final Runnable catalogRefresh = this::bindMetadata;
