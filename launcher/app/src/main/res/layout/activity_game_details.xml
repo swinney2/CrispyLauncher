@@ -147,8 +147,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:contentDescription="@null"
-                    android:padding="10dp"
-                    android:scaleType="fitCenter"
+                    android:scaleType="centerCrop"
                     android:visibility="gone" />
 
                 <ImageView

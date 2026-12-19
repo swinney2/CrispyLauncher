@@ -30,6 +30,7 @@ import com.crispy.launcher.home.CrossfadeBackdropHelper;
 import com.crispy.launcher.home.GameContextMenuOverlay;
 import com.crispy.launcher.home.HomeItem;
 import com.crispy.launcher.home.TaperedCarouselView;
+import com.crispy.launcher.media.ArtPreloader;
 import com.crispy.launcher.media.GameArtFetcher;
 import com.crispy.launcher.media.ImageArtCache;
 import com.crispy.launcher.settings.SettingsPrefsStore;
@@ -362,9 +363,9 @@ public final class ConsoleLibraryActivity extends Activity {
                     ? consoleDrawable.getConstantState().newDrawable(getResources()).mutate()
                     : consoleDrawable;
             String subtitle = platform.displayName + " \u00B7 " + g.fileName;
-            String artUrl = GameArtFetcher.snapshotUrlFor(g);
-            android.graphics.Bitmap cachedArt = ImageArtCache.getCached(artUrl);
-            HomeItem hi = new HomeItem(
+            String artKey = GameArtFetcher.primaryKeyFor(g);
+            android.graphics.Bitmap cachedArt = ImageArtCache.getCached(artKey);
+            items.add(new HomeItem(
                     g.id,
                     HomeItem.Kind.GAME,
                     g.title,
@@ -372,22 +373,12 @@ public final class ConsoleLibraryActivity extends Activity {
                     null,
                     iconCopy,
                     platform.backdropTint,
-                    artUrl,
+                    artKey,
                     cachedArt,
-                    true,
+                    false,
                     -1f,
                     null
-            );
-            items.add(hi);
-            if (cachedArt == null && artUrl != null) {
-                ImageArtCache.load(this, artUrl, (uri, bmp) -> {
-                    hi.artworkBitmap = bmp;
-                    carousel.notifyArtworkUpdated();
-                    if (carousel.getSelectedItem() == hi) {
-                        updateLibraryBackdrop(hi);
-                    }
-                });
-            }
+            ));
         }
 
         int prevIdx = carousel.getSelectedIndex();
@@ -396,6 +387,7 @@ public final class ConsoleLibraryActivity extends Activity {
                 ? "No favorite " + platform.shortLabel + " games yet"
                 : "No recently played " + platform.shortLabel + " games yet";
         carousel.setItems(items, idx, emptyFilterHint);
+        preloadWindowAround(idx);
         buildAzIndex();
 
         if (requestInitialFocus) {
@@ -485,6 +477,24 @@ public final class ConsoleLibraryActivity extends Activity {
         heroSubtitle.setText(item.subtitle);
         updateAzHighlight(item);
         updateLibraryBackdrop(item);
+        preloadWindowAround(carousel.getSelectedIndex());
+    }
+
+    private void preloadWindowAround(int centerIndex) {
+        if (displayedGames.isEmpty()) return;
+        ArtPreloader.preloadWindow(this, displayedGames, centerIndex, 8, (game, artKey, bmp) -> {
+            List<HomeItem> snap = carousel.getItemsSnapshot();
+            for (HomeItem hi : snap) {
+                if (game.id.equals(hi.id)) {
+                    hi.artworkBitmap = bmp;
+                    carousel.notifyArtworkUpdated();
+                    if (carousel.getSelectedItem() == hi) {
+                        updateLibraryBackdrop(hi);
+                    }
+                    break;
+                }
+            }
+        });
     }
 
     private void updateLibraryBackdrop(HomeItem item) {
@@ -559,6 +569,9 @@ public final class ConsoleLibraryActivity extends Activity {
             @Override
             public void onFinished(RomScanner.Progress finalP, List<GameEntry> matched, boolean cancelled) {
                 activeScanner = null;
+                if (matched != null && !matched.isEmpty()) {
+                    ArtPreloader.warmLibraryInBackground(ConsoleLibraryActivity.this, matched);
+                }
                 ui.finish(finalP, cancelled);
             }
         });
@@ -702,6 +715,9 @@ public final class ConsoleLibraryActivity extends Activity {
             @Override
             public void onFinished(RomScanner.Progress finalP, List<GameEntry> matched, boolean cancelled) {
                 activeScanner = null;
+                if (matched != null && !matched.isEmpty()) {
+                    ArtPreloader.warmLibraryInBackground(ConsoleLibraryActivity.this, matched);
+                }
                 ui.finish(finalP, cancelled);
             }
         });
@@ -719,6 +735,9 @@ public final class ConsoleLibraryActivity extends Activity {
             @Override
             public void onFinished(RomScanner.Progress finalP, List<GameEntry> matched, boolean cancelled) {
                 activeScanner = null;
+                if (matched != null && !matched.isEmpty()) {
+                    ArtPreloader.warmLibraryInBackground(ConsoleLibraryActivity.this, matched);
+                }
                 ui.finish(finalP, cancelled);
             }
         });

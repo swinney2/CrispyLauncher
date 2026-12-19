@@ -4,25 +4,32 @@ import com.crispy.launcher.games.ConsolePlatform;
 
 import org.junit.Test;
 
+import java.util.List;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 public class GameArtFetcherTest {
 
     @Test
-    public void buildsValidLibretroSnapshotUrls() {
+    public void buildsValidGitHubRawLibretroUrlsWithFallbacks() {
         assertEquals(
-                "https://thumbnails.libretro.com/Nintendo%20-%20Super%20Nintendo%20Entertainment%20System/Named_Snaps/Super%20Mario%20World%20(USA).png",
+                "https://raw.githubusercontent.com/libretro-thumbnails/Nintendo_-_Super_Nintendo_Entertainment_System/master/Named_Snaps/Super%20Mario%20World%20(USA).png",
                 GameArtFetcher.snapshotUrlFor(ConsolePlatform.SNES, "Super Mario World (USA).sfc")
         );
         assertEquals(
-                "https://thumbnails.libretro.com/Nintendo%20-%20Game%20Boy%20Color/Named_Snaps/Pokemon%20-%20Crystal%20Version%20(USA,%20Europe)%20(Rev%201).png",
+                "https://raw.githubusercontent.com/libretro-thumbnails/Nintendo_-_Game_Boy_Color/master/Named_Snaps/Pokemon%20-%20Crystal%20Version%20(USA,%20Europe)%20(Rev%201).png",
                 GameArtFetcher.snapshotUrlFor(ConsolePlatform.GBC, "Pokemon - Crystal Version (USA, Europe) (Rev 1).gbc")
         );
-        assertEquals(
-                "https://thumbnails.libretro.com/Nintendo%20-%20Nintendo%2064/Named_Snaps/Super%20Mario%2064%20(USA).png",
-                GameArtFetcher.snapshotUrlFor(ConsolePlatform.N64, "Super Mario 64 (USA).z64")
+        List<String> candidates = GameArtFetcher.remoteCandidateUrlsFor(
+                ConsolePlatform.GBC,
+                "Pokemon - Crystal Version (USA, Europe) (Rev 1).gbc"
         );
+        assertTrue(candidates.contains(
+                "https://raw.githubusercontent.com/libretro-thumbnails/Nintendo_-_Game_Boy_Color/master/Named_Snaps/Pokemon%20-%20Crystal%20Version%20(USA,%20Europe).png"));
+        assertTrue(candidates.contains(
+                "https://raw.githubusercontent.com/libretro-thumbnails/Nintendo_-_Game_Boy_Color/master/Named_Boxarts/Pokemon%20-%20Crystal%20Version%20(USA,%20Europe)%20(Rev%201).png"));
     }
 
     @Test

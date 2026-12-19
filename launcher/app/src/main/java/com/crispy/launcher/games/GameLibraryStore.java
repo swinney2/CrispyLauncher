@@ -57,7 +57,7 @@ public final class GameLibraryStore {
 
     public List<GameEntry> getAllGames() {
         String raw = prefs.getString(KEY_GAMES_JSON, "[]");
-        List<GameEntry> out = new ArrayList<>();
+        Map<String, GameEntry> deduped = new LinkedHashMap<>();
         try {
             JSONArray arr = new JSONArray(raw);
             for (int i = 0; i < arr.length(); i++) {
@@ -66,6 +66,9 @@ public final class GameLibraryStore {
                 ConsolePlatform p = ConsolePlatform.fromId(obj.optString("platform"));
                 if (p == null) continue;
                 String romPath = obj.optString("romPath");
+                if (romPath.startsWith("/sdcard/")) {
+                    romPath = "/storage/emulated/0/" + romPath.substring("/sdcard/".length());
+                }
                 String title = obj.optString("title");
                 String fileName = obj.optString("fileName");
                 ConsolePlatform detected = ConsolePlatform.detectByExtension(
@@ -76,12 +79,18 @@ public final class GameLibraryStore {
                 String id = GameEntry.stableId(p, romPath);
                 long lastPlayed = obj.optLong("lastPlayedMs", 0L);
                 if (!romPath.isEmpty() && !title.isEmpty()) {
-                    out.add(new GameEntry(id, p, title, fileName, romPath, lastPlayed));
+                    String dedupeKey = p.id + ":" + (!fileName.isEmpty() ? fileName.toLowerCase(Locale.ROOT) : romPath.toLowerCase(Locale.ROOT));
+                    GameEntry prev = deduped.get(dedupeKey);
+                    if (prev == null) {
+                        deduped.put(dedupeKey, new GameEntry(id, p, title, fileName, romPath, lastPlayed));
+                    } else if (lastPlayed > prev.lastPlayedMs) {
+                        deduped.put(dedupeKey, prev.withLastPlayed(lastPlayed));
+                    }
                 }
             }
         } catch (JSONException ignored) {
         }
-        return out;
+        return new ArrayList<>(deduped.values());
     }
 
     public List<GameEntry> getGamesForPlatform(ConsolePlatform platform) {

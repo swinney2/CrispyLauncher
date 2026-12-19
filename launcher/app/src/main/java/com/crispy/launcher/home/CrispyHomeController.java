@@ -30,6 +30,7 @@ import com.crispy.launcher.games.GameEntry;
 import com.crispy.launcher.games.GameLibraryStore;
 import com.crispy.launcher.games.LemuroidLauncher;
 import com.crispy.launcher.games.RelativeTime;
+import com.crispy.launcher.media.ArtPreloader;
 import com.crispy.launcher.media.ContinueWatchingItem;
 import com.crispy.launcher.media.ContinueWatchingRepository;
 import com.crispy.launcher.media.GameArtFetcher;
@@ -366,6 +367,9 @@ public final class CrispyHomeController {
 
         rowData.put(HomeRow.CONTINUE_WATCHING, buildContinueWatchingItems());
         savedRowIndex.put(HomeRow.CONTINUE_WATCHING, 0);
+
+        // Silently warm game artwork cache in the background on 2 low-priority threads
+        ArtPreloader.warmLibraryInBackground(activity, gameStore.getAllGames());
     }
 
     private List<HomeItem> buildContinueWatchingItems() {
@@ -458,8 +462,8 @@ public final class CrispyHomeController {
     }
 
     private HomeItem buildGameHomeItem(GameEntry g, String subtitle, HomeRow targetRow) {
-        String artUrl = GameArtFetcher.snapshotUrlFor(g);
-        android.graphics.Bitmap cached = ImageArtCache.getCached(artUrl);
+        String artKey = GameArtFetcher.primaryKeyFor(g);
+        android.graphics.Bitmap cached = ImageArtCache.getCached(artKey);
         HomeItem hi = new HomeItem(
                 g.id,
                 HomeItem.Kind.GAME,
@@ -468,14 +472,14 @@ public final class CrispyHomeController {
                 null,
                 activity.getDrawable(g.platform.iconRes),
                 g.platform.backdropTint,
-                artUrl,
+                artKey,
                 cached,
-                true,
+                false,
                 -1f,
                 null
         );
-        if (cached == null && artUrl != null) {
-            ImageArtCache.load(activity, artUrl, (uri, bmp) -> {
+        if (cached == null && artKey != null) {
+            ArtPreloader.loadGameArt(activity, g, (game, key, bmp) -> {
                 hi.artworkBitmap = bmp;
                 if (activeRow == targetRow) {
                     carousel.notifyArtworkUpdated();
@@ -886,16 +890,28 @@ public final class CrispyHomeController {
                 }
             }
         } else if (item.kind == HomeItem.Kind.CONSOLE) {
-            // For consoles on Games row, use cached last-played game artwork if available (zero extra network calls on focus)
+            // Drive console backdrop from last-played game (or featured game in that console) matching Screen 02
             ConsolePlatform cp = ConsolePlatform.fromId(item.id);
             if (cp != null) {
-                GameEntry lastPlayed = gameStore.getLastPlayedForPlatform(cp);
-                if (lastPlayed != null) {
-                    String lpUrl = GameArtFetcher.snapshotUrlFor(lastPlayed);
-                    android.graphics.Bitmap cached = ImageArtCache.getCached(lpUrl);
+                GameEntry heroGame = gameStore.getLastPlayedForPlatform(cp);
+                if (heroGame == null) {
+                    List<GameEntry> consoleGames = gameStore.getGamesForPlatform(cp);
+                    if (!consoleGames.isEmpty()) heroGame = consoleGames.get(0);
+                }
+                if (heroGame != null) {
+                    String lpKey = GameArtFetcher.primaryKeyFor(heroGame);
+                    android.graphics.Bitmap cached = ImageArtCache.getCached(lpKey);
                     if (cached != null && !cached.isRecycled()) {
-                        artKey = lpUrl;
+                        artKey = lpKey;
                         artBmp = cached;
+                    } else {
+                        final String consoleId = item.id;
+                        ArtPreloader.loadGameArt(activity, heroGame, (g, k, bmp) -> {
+                            HomeItem focused = carousel.getSelectedItem();
+                            if (activeRow == HomeRow.GAMES && focused != null && consoleId.equals(focused.id)) {
+                                updateHeroAndBackdrop(focused);
+                            }
+                        });
                     }
                 }
             }

@@ -11,9 +11,8 @@ import android.widget.Toast;
 
 import com.crispy.launcher.apps.AppPrefsStore;
 import com.crispy.launcher.home.CrispyGlassSurface;
+import com.crispy.launcher.media.ArtPreloader;
 import com.crispy.launcher.media.BackdropBlurRenderer;
-import com.crispy.launcher.media.GameArtFetcher;
-import com.crispy.launcher.media.ImageArtCache;
 import com.crispy.launcher.settings.SettingsPrefsStore;
 import com.gathin.tvhome.R;
 
@@ -74,24 +73,23 @@ public final class GameDetailsActivity extends Activity {
         titleView.setText(game.title);
         metaView.setText(game.platform.displayName + " \u00B7 " + game.fileName);
 
-        String artUrl = GameArtFetcher.snapshotUrlFor(game);
-        if (artUrl != null) {
-            ImageArtCache.load(this, artUrl, (uri, bmp) -> {
-                if (bmp == null || bmp.isRecycled()) return;
-                artPhoto.setImageBitmap(bmp);
-                artPhoto.setVisibility(View.VISIBLE);
-                artView.setVisibility(View.GONE);
-                if (settingsStore.isBackdropEnabled()) {
-                    int radius = settingsStore.getBackdropBlur().radius;
-                    float targetAlpha = Math.max(0.05f, Math.min(1f, settingsStore.getBackdropBrightness() / 100f));
-                    BackdropBlurRenderer.render(artUrl, bmp, radius, (k, blurred) -> {
-                        if (blurred == null || blurred.isRecycled()) return;
-                        backdropImage.setImageBitmap(blurred);
-                        backdropImage.animate().alpha(targetAlpha).setDuration(260L).start();
-                    });
-                }
-            });
-        }
+        ArtPreloader.loadGameArt(this, game, (g, artKey, bmp) -> {
+            if (bmp == null || bmp.isRecycled()) return;
+            float aspect = (float) bmp.getWidth() / Math.max(1, bmp.getHeight());
+            artPhoto.setScaleType(aspect < 1.05f ? ImageView.ScaleType.FIT_CENTER : ImageView.ScaleType.CENTER_CROP);
+            artPhoto.setImageBitmap(bmp);
+            artPhoto.setVisibility(View.VISIBLE);
+            artView.setVisibility(View.GONE);
+            if (settingsStore.isBackdropEnabled()) {
+                int radius = settingsStore.getBackdropBlur().radius;
+                float targetAlpha = Math.max(0.05f, Math.min(1f, settingsStore.getBackdropBrightness() / 100f));
+                BackdropBlurRenderer.render(artKey, bmp, radius, (k, blurred) -> {
+                    if (blurred == null || blurred.isRecycled()) return;
+                    backdropImage.setImageBitmap(blurred);
+                    backdropImage.animate().alpha(targetAlpha).setDuration(260L).start();
+                });
+            }
+        });
 
         btnBack.setOnClickListener(v -> finish());
         btnStart.setOnClickListener(v -> {

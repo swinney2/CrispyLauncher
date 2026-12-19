@@ -44,14 +44,14 @@ public final class BackdropBlurRenderer {
 
         EXECUTOR.execute(() -> {
             Bitmap small = Bitmap.createScaledBitmap(source, SAMPLE_W, SAMPLE_H, true);
-            Bitmap out = (radius <= 0) ? small : fastBoxBlur(small, Math.max(1, radius / 3));
+            Bitmap out = (radius <= 0) ? small : fastBoxBlur(small, Math.max(2, Math.round(radius * 0.75f)));
             if (out != small) small.recycle();
             CACHE.put(key, out);
             MAIN.post(() -> callback.onReady(key, out));
         });
     }
 
-    /** Fast 2-pass separable box blur on a 160x90 bitmap (~1-2ms on Android TV CPU). */
+    /** Fast 3-pass separable box blur on a 160x90 bitmap (true Gaussian approximation, ~2ms on TV CPU). */
     static Bitmap fastBoxBlur(Bitmap src, int radius) {
         int w = src.getWidth();
         int h = src.getHeight();
@@ -59,7 +59,7 @@ public final class BackdropBlurRenderer {
         int[] tmp = new int[w * h];
         src.getPixels(pix, 0, w, 0, 0, w, h);
 
-        for (int pass = 0; pass < 2; pass++) {
+        for (int pass = 0; pass < 3; pass++) {
             blurHorizontal(pix, tmp, w, h, radius);
             blurVertical(tmp, pix, w, h, radius);
         }

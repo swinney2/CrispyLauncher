@@ -20,6 +20,7 @@ import com.crispy.launcher.games.GameEntry;
 import com.crispy.launcher.games.GameLibraryStore;
 import com.crispy.launcher.games.RomScanner;
 import com.crispy.launcher.games.RomStorageDiscovery;
+import com.crispy.launcher.media.ArtPreloader;
 import com.crispy.launcher.settings.SettingsPrefsStore;
 import com.gathin.tvhome.R;
 
@@ -190,6 +191,9 @@ public final class RomScanOverlay {
             @Override
             public void onFinished(RomScanner.Progress finalP, List<GameEntry> matched, boolean cancelled) {
                 activeScanner = null;
+                if (matched != null && !matched.isEmpty()) {
+                    ArtPreloader.warmLibraryInBackground(activity, matched);
+                }
                 if (!showing) return;
                 onProgress(finalP);
                 title.setText(cancelled ? R.string.crispy_scan_cancelled : R.string.crispy_scan_complete);

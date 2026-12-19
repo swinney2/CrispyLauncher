@@ -282,6 +282,8 @@ public final class TaperedCarouselView extends View {
             HomeItem item = items.get(itemIdx);
             if (item.artworkBitmap != null && !item.artworkBitmap.isRecycled()) {
                 drawArtworkCardContent(canvas, item, cardRect, r, scale, alpha);
+            } else if (item.kind == HomeItem.Kind.GAME) {
+                drawGeneratedGameCardContent(canvas, item, cardRect, r, scale, alpha);
             } else {
                 drawCardContent(canvas, item, cardRect, scale, alpha);
             }
@@ -313,30 +315,25 @@ public final class TaperedCarouselView extends View {
 
         float bmpAspect = (float) bmp.getWidth() / Math.max(1, bmp.getHeight());
         float rectAspect = rect.width() / Math.max(1f, rect.height());
-        artPaint.setAlpha(contentAlpha);
-        if (item.artworkFitCenter) {
-            // Retro 4:3 / handheld game art: fit at true native aspect ratio inside a dark matte aperture
-            // so HUDs and title lettering are never destructively cropped.
-            cardFillPaint.setColor(0xFF0D0F12);
-            cardFillPaint.setAlpha(contentAlpha);
-            canvas.drawRect(rect, cardFillPaint);
+        if (bmpAspect < 1.05f) {
+            // Portrait cover (e.g. Named_Boxarts fallback): full-bleed darkened color-fill edge-to-edge
+            // behind the crisp centered cover so the card never looks like a postage stamp.
+            int cropH = Math.round(bmp.getWidth() / rectAspect);
+            int y0 = Math.max(0, (bmp.getHeight() - cropH) / 2);
+            artSrcRect.set(0, y0, bmp.getWidth(), Math.min(bmp.getHeight(), y0 + cropH));
+            artPaint.setAlpha(Math.round(115f * alpha));
+            canvas.drawBitmap(bmp, artSrcRect, rect, artPaint);
 
+            // Sharp centered full-height cover on top
             artSrcRect.set(0, 0, bmp.getWidth(), bmp.getHeight());
-            float dstW;
-            float dstH;
-            if (bmpAspect > rectAspect) {
-                dstW = rect.width();
-                dstH = dstW / Math.max(0.01f, bmpAspect);
-            } else {
-                dstH = rect.height();
-                dstW = dstH * bmpAspect;
-            }
+            float dstH = rect.height();
+            float dstW = dstH * bmpAspect;
             float left = rect.centerX() - dstW * 0.5f;
-            float top = rect.centerY() - dstH * 0.5f;
-            artDstRect.set(left, top, left + dstW, top + dstH);
+            artDstRect.set(left, rect.top, left + dstW, rect.bottom);
+            artPaint.setAlpha(contentAlpha);
             canvas.drawBitmap(bmp, artSrcRect, artDstRect, artPaint);
         } else {
-            // 16:9 TV/movie posters: center-crop full-bleed inside the card.
+            // Landscape gameplay snap or 16:9 TV/movie poster: lush full-bleed edge-to-edge center-crop.
             if (bmpAspect > rectAspect) {
                 int cropW = Math.round(bmp.getHeight() * rectAspect);
                 int x0 = (bmp.getWidth() - cropW) / 2;
@@ -346,6 +343,7 @@ public final class TaperedCarouselView extends View {
                 int y0 = (bmp.getHeight() - cropH) / 2;
                 artSrcRect.set(0, y0, bmp.getWidth(), y0 + cropH);
             }
+            artPaint.setAlpha(contentAlpha);
             canvas.drawBitmap(bmp, artSrcRect, rect, artPaint);
         }
 
@@ -383,6 +381,54 @@ public final class TaperedCarouselView extends View {
         float maxW = Math.max(0f, rect.width() - padH * 2f);
         CharSequence ellipsized = TextUtils.ellipsize(item.title, labelPaint, maxW, TextUtils.TruncateAt.END);
         canvas.drawText(ellipsized, 0, ellipsized.length(), rect.left + padH, textBottom - labelPaint.descent(), labelPaint);
+        labelPaint.setTextAlign(Paint.Align.CENTER);
+
+        canvas.restore();
+    }
+
+    /**
+     * Cohesive generated edge-to-edge card for ROM hacks or games while artwork is still scraping:
+     * deterministic subtle accent gradient + large low-opacity console watermark + bottom-left title.
+     */
+    private void drawGeneratedGameCardContent(Canvas canvas, HomeItem item, RectF rect, float radius, float scale, float alpha) {
+        int contentAlpha = Math.round(255f * alpha);
+        canvas.save();
+        clipPath.reset();
+        clipPath.addRoundRect(rect, radius, radius, Path.Direction.CW);
+        canvas.clipPath(clipPath);
+
+        int[] accentPalette = {
+                0xFF1D2B3A, 0xFF2B1F36, 0xFF1A2F2A, 0xFF33231D, 0xFF1E263D, 0xFF2E1E2B
+        };
+        int hash = item.title != null ? Math.abs(item.title.hashCode()) : 0;
+        int topColor = accentPalette[hash % accentPalette.length];
+        int botColor = 0xFF0E1014;
+        artScrimPaint.setShader(new LinearGradient(
+                rect.left, rect.top, rect.right, rect.bottom,
+                topColor, botColor, Shader.TileMode.CLAMP));
+        artScrimPaint.setAlpha(contentAlpha);
+        canvas.drawRect(rect, artScrimPaint);
+        artScrimPaint.setAlpha(255);
+
+        if (item.icon != null) {
+            float markSize = baseIconSize * 1.45f * scale;
+            int right = Math.round(rect.right - 14f * dp * scale);
+            int top = Math.round(rect.top + 12f * dp * scale);
+            iconBounds.set(Math.round(right - markSize), top, right, Math.round(top + markSize));
+            item.icon.setBounds(iconBounds);
+            item.icon.setAlpha(Math.round(70f * alpha));
+            item.icon.draw(canvas);
+        }
+
+        float padH = 12f * dp * scale;
+        float bottomPad = 10f * dp * scale;
+        labelPaint.setTextSize(baseLabelSize * scale);
+        labelPaint.setAlpha(contentAlpha);
+        labelPaint.setTextAlign(Paint.Align.LEFT);
+        float maxW = Math.max(0f, rect.width() - padH * 2f);
+        CharSequence ellipsized = TextUtils.ellipsize(item.title, labelPaint, maxW, TextUtils.TruncateAt.END);
+        canvas.drawText(ellipsized, 0, ellipsized.length(), rect.left + padH,
+                rect.bottom - bottomPad - labelPaint.descent(), labelPaint);
         labelPaint.setTextAlign(Paint.Align.CENTER);
 
         canvas.restore();
