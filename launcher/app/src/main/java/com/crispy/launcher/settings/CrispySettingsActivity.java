@@ -31,7 +31,9 @@ import java.util.Set;
 /**
  * Two-pane TV Settings screen (Screens 07 & 11):
  * - Left pane: Appearance, Home screen (row order & visibility), Hidden apps, About
- * - Right pane: live-persisting controls with single crisp focus ring and predictable Back behavior
+ * - Right pane: live-persisting controls with single crisp focus ring, click-to-adjust mode
+ *   for value controls (OK to enter, Left/Right to adjust in-place, OK or Back to exit),
+ *   and predictable Back behavior.
  */
 public final class CrispySettingsActivity extends Activity {
 
@@ -59,6 +61,9 @@ public final class CrispySettingsActivity extends Activity {
     private final List<View> navItems = new ArrayList<>();
     private Section activeSection = Section.APPEARANCE;
 
+    /** Currently active click-to-adjust row (null when browsing normally). */
+    private AdjustableRow activeAdjustRow = null;
+
     private Typeface interRegular;
     private Typeface interBold;
     private int colorPrimary;
@@ -80,7 +85,7 @@ public final class CrispySettingsActivity extends Activity {
         appPrefs = new AppPrefsStore(this);
 
         buildRootUi();
-        selectSection(Section.APPEARANCE);
+        selectSection(Section.APPEARANCE, -1);
         if (!navItems.isEmpty()) {
             navItems.get(0).post(navItems.get(0)::requestFocus);
         }
@@ -89,7 +94,10 @@ public final class CrispySettingsActivity extends Activity {
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_BACK) {
-            // If focus is inside the right pane, Back moves to the active left-pane section first.
+            if (activeAdjustRow != null) {
+                activeAdjustRow.exitAdjustMode();
+                return true;
+            }
             View focused = getCurrentFocus();
             if (focused != null && isDescendantOf(focused, rightContent)) {
                 focusActiveNavItem();
@@ -109,7 +117,6 @@ public final class CrispySettingsActivity extends Activity {
         int padV = Math.round(28f * dp);
         root.setPadding(padH, padV, padH, padV);
 
-        // Top header bar
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
@@ -138,14 +145,12 @@ public final class CrispySettingsActivity extends Activity {
         header.addView(clock);
         root.addView(header);
 
-        // Two-pane body
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
         blp.topMargin = Math.round(20f * dp);
 
-        // Left navigation pane
         leftNav = new LinearLayout(this);
         leftNav.setOrientation(LinearLayout.VERTICAL);
         leftNav.setBackgroundResource(R.drawable.crispy_modal_panel_bg);
@@ -153,7 +158,6 @@ public final class CrispySettingsActivity extends Activity {
         leftNav.setPadding(navPad, navPad, navPad, navPad);
         body.addView(leftNav, new LinearLayout.LayoutParams(Math.round(250f * dp), ViewGroup.LayoutParams.MATCH_PARENT));
 
-        // Right settings pane
         LinearLayout rightPane = new LinearLayout(this);
         rightPane.setOrientation(LinearLayout.VERTICAL);
         rightPane.setBackgroundResource(R.drawable.crispy_modal_panel_bg);
@@ -215,16 +219,16 @@ public final class CrispySettingsActivity extends Activity {
 
             row.setOnFocusChangeListener((v, hasFocus) -> {
                 if (hasFocus && activeSection != section) {
-                    selectSection(section);
+                    selectSection(section, -1);
                 }
             });
             row.setOnClickListener(v -> {
-                selectSection(section);
-                focusFirstRightControl();
+                if (activeSection != section) selectSection(section, 0);
+                else focusRightControlAt(0);
             });
             row.setOnKeyListener((v, keyCode, event) -> {
                 if (event.getAction() == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
-                    focusFirstRightControl();
+                    focusRightControlAt(0);
                     return true;
                 }
                 return false;
@@ -243,7 +247,10 @@ public final class CrispySettingsActivity extends Activity {
         }
     }
 
-    private void selectSection(Section section) {
+    private void selectSection(Section section, int focusRightIndex) {
+        if (activeAdjustRow != null) {
+            activeAdjustRow.exitAdjustMode();
+        }
         activeSection = section;
         for (View nav : navItems) {
             boolean selected = nav.getTag() == section;
@@ -273,76 +280,63 @@ public final class CrispySettingsActivity extends Activity {
                 renderAboutSection();
                 break;
         }
+
+        if (focusRightIndex >= 0) {
+            focusRightControlAt(focusRightIndex);
+        }
     }
 
-    // ---- Section 1: Appearance (Screen 07 + Frosted Glass controls) ------------------------------
+    // ---- Section 1: Appearance (Click OK to adjust value, Left/Right to change, OK/Back to finish)
 
     private void renderAppearanceSection() {
         boolean glassOn = settingsStore.isFrostedGlassEnabled();
-        addValueRow("Frosted glass", glassOn ? "On" : "Off", true,
-                () -> {
-                    settingsStore.setFrostedGlassEnabled(!settingsStore.isFrostedGlassEnabled());
-                    selectSection(Section.APPEARANCE);
-                }, null);
+        addToggleOrActionRow("Frosted glass", glassOn ? "On" : "Off", true, () -> {
+            settingsStore.setFrostedGlassEnabled(!settingsStore.isFrostedGlassEnabled());
+            selectSection(Section.APPEARANCE, 0);
+        });
 
-        int opacity = settingsStore.getSurfaceOpacity();
-        addValueRow(
+        addAdjustableRow(
                 "Surface opacity",
-                glassOn ? opacity + "%" : opacity + "% (Glass off)",
                 glassOn,
-                null,
-                delta -> {
-                    if (!settingsStore.isFrostedGlassEnabled()) return;
-                    settingsStore.setSurfaceOpacity(settingsStore.getSurfaceOpacity() + delta * 5);
-                    selectSection(Section.APPEARANCE);
-                }
+                () -> settingsStore.isFrostedGlassEnabled()
+                        ? settingsStore.getSurfaceOpacity() + "%"
+                        : settingsStore.getSurfaceOpacity() + "% (Glass off)",
+                delta -> settingsStore.setSurfaceOpacity(settingsStore.getSurfaceOpacity() + delta * 5)
         );
 
-        SettingsPrefsStore.BlurLevel blur = settingsStore.getBackdropBlur();
-        addValueRow(
+        addAdjustableRow(
                 "Backdrop blur",
-                blur.label,
                 true,
-                () -> {
-                    settingsStore.setBackdropBlur(settingsStore.getBackdropBlur().next());
-                    selectSection(Section.APPEARANCE);
-                },
+                () -> settingsStore.getBackdropBlur().label,
                 delta -> {
                     SettingsPrefsStore.BlurLevel next = delta > 0
                             ? settingsStore.getBackdropBlur().next()
                             : settingsStore.getBackdropBlur().prev();
                     settingsStore.setBackdropBlur(next);
-                    selectSection(Section.APPEARANCE);
                 }
         );
 
-        int brightness = settingsStore.getBackdropBrightness();
-        addValueRow(
+        addAdjustableRow(
                 "Backdrop brightness",
-                brightness + "%",
                 true,
-                null,
-                delta -> {
-                    settingsStore.setBackdropBrightness(settingsStore.getBackdropBrightness() + delta * 5);
-                    selectSection(Section.APPEARANCE);
-                }
+                () -> settingsStore.getBackdropBrightness() + "%",
+                delta -> settingsStore.setBackdropBrightness(settingsStore.getBackdropBrightness() + delta * 5)
         );
 
         boolean statusBar = settingsStore.isStatusBarShown();
-        addValueRow("Show status bar", statusBar ? "On" : "Off", true,
-                () -> {
-                    settingsStore.setStatusBarShown(!settingsStore.isStatusBarShown());
-                    selectSection(Section.APPEARANCE);
-                }, null);
+        int statusIdx = glassOn ? 4 : 3;
+        addToggleOrActionRow("Show status bar", statusBar ? "On" : "Off", true, () -> {
+            settingsStore.setStatusBarShown(!settingsStore.isStatusBarShown());
+            selectSection(Section.APPEARANCE, statusIdx);
+        });
 
-        addValueRow("Live backdrop preview", "\u203A", true,
-                () -> {
-                    Intent preview = new Intent(this, com.gathin.tvhome.MainActivity.class);
-                    preview.putExtra(com.gathin.tvhome.MainActivity.EXTRA_OPEN_BACKDROP_PREVIEW, true);
-                    preview.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-                    startActivity(preview);
-                    finish();
-                }, null);
+        addToggleOrActionRow("Live backdrop preview", "\u203A", true, () -> {
+            Intent preview = new Intent(this, com.gathin.tvhome.MainActivity.class);
+            preview.putExtra(com.gathin.tvhome.MainActivity.EXTRA_OPEN_BACKDROP_PREVIEW, true);
+            preview.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            startActivity(preview);
+            finish();
+        });
     }
 
     // ---- Section 2: Home screen row order & visibility (Screen 11) -------------------------------
@@ -373,17 +367,14 @@ public final class CrispySettingsActivity extends Activity {
             label.setTextColor(visible ? colorPrimary : colorMuted);
             line.addView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-            // Move Up button (disabled at first position per spec)
             TextView btnUp = makeSmallActionButton("\u2191", index > 0);
             btnUp.setOnClickListener(v -> {
                 List<HomeRow> next = SettingsPrefsStore.moveRow(settingsStore.getRowOrder(), index, -1);
                 settingsStore.saveRowOrder(next);
-                selectSection(Section.HOME_SCREEN);
-                focusFirstRightControl();
+                selectSection(Section.HOME_SCREEN, 0);
             });
             line.addView(btnUp);
 
-            // Move Down button (disabled at last position per spec)
             TextView btnDown = makeSmallActionButton("\u2193", index < order.size() - 1);
             LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -391,12 +382,10 @@ public final class CrispySettingsActivity extends Activity {
             btnDown.setOnClickListener(v -> {
                 List<HomeRow> next = SettingsPrefsStore.moveRow(settingsStore.getRowOrder(), index, 1);
                 settingsStore.saveRowOrder(next);
-                selectSection(Section.HOME_SCREEN);
-                focusFirstRightControl();
+                selectSection(Section.HOME_SCREEN, 0);
             });
             line.addView(btnDown, dlp);
 
-            // Visibility toggle button
             TextView btnVis = makeSmallActionButton(visible ? "Visible" : "Hidden", true);
             LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(
                     Math.round(84f * dp), ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -406,8 +395,7 @@ public final class CrispySettingsActivity extends Activity {
                 if (!ok) {
                     Toast.makeText(this, "At least one Home row must stay visible", Toast.LENGTH_SHORT).show();
                 } else {
-                    selectSection(Section.HOME_SCREEN);
-                    focusFirstRightControl();
+                    selectSection(Section.HOME_SCREEN, 0);
                 }
             });
             line.addView(btnVis, vlp);
@@ -417,16 +405,14 @@ public final class CrispySettingsActivity extends Activity {
             addHairline(rightContent);
         }
 
-        // Reset to default
-        addValueRow("Reset to default", "", true, () -> {
+        addToggleOrActionRow("Reset to default", "", true, () -> {
             settingsStore.resetRowsToDefault();
             Toast.makeText(this, "Home rows reset to default", Toast.LENGTH_SHORT).show();
-            selectSection(Section.HOME_SCREEN);
-            focusFirstRightControl();
-        }, null);
+            selectSection(Section.HOME_SCREEN, 0);
+        });
     }
 
-    // ---- Section 3: Hidden apps (reversible Unhide) ----------------------------------------------
+    // ---- Section 3: Hidden apps ------------------------------------------------------------------
 
     private void renderHiddenAppsSection() {
         Set<String> hidden = appPrefs.getHiddenApps();
@@ -444,38 +430,158 @@ public final class CrispySettingsActivity extends Activity {
                 label = pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString();
             } catch (PackageManager.NameNotFoundException ignored) {
             }
-            addValueRow(label, "Unhide", true, () -> {
+            addToggleOrActionRow(label, "Unhide", true, () -> {
                 appPrefs.unhideApp(pkg);
                 Toast.makeText(this, "Restored to Apps", Toast.LENGTH_SHORT).show();
-                selectSection(Section.HIDDEN_APPS);
-            }, null);
+                selectSection(Section.HIDDEN_APPS, 0);
+            });
         }
     }
 
-    // ---- Section 4: About + Android TV System Settings handoff -----------------------------------
+    // ---- Section 4: About ------------------------------------------------------------------------
 
     private void renderAboutSection() {
-        addStaticInfoRow("Launcher", "CrispyLauncher");
-        addStaticInfoRow("Package ID", getPackageName());
-        addStaticInfoRow("Credits", "Forked from CleanYourTV & macdock (MIT License)");
+        addToggleOrActionRow("Launcher", "CrispyLauncher", false, null);
+        addToggleOrActionRow("Package ID", getPackageName(), false, null);
+        addToggleOrActionRow("Credits", "Forked from CleanYourTV & macdock (MIT License)", false, null);
 
-        addValueRow("Android TV System Settings", "\u203A", true, () -> {
+        addToggleOrActionRow("Android TV System Settings", "\u203A", true, () -> {
             Intent intent = new Intent(Settings.ACTION_SETTINGS);
             if (getPackageManager().resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY) != null) {
                 startActivity(intent);
             } else {
                 Toast.makeText(this, R.string.not_available, Toast.LENGTH_SHORT).show();
             }
-        }, null);
+        });
     }
 
-    // ---- UI helpers ------------------------------------------------------------------------------
+    // ---- Row builders ----------------------------------------------------------------------------
+
+    private interface ValueSupplier {
+        String get();
+    }
 
     private interface StepHandler {
         void onStep(int delta);
     }
 
-    private void addValueRow(String label, String value, boolean enabled, Runnable onClick, StepHandler onStep) {
+    /**
+     * Click-to-adjust setting row:
+     * - Browsing mode: Up/Down moves between rows, Left returns to left nav, OK enters adjust mode.
+     * - Adjust mode: shows "◄ value ►", Left/Right changes value in-place without losing focus,
+     *   Up/Down are locked, OK or Back exits adjust mode back to browsing on the same row.
+     */
+    private final class AdjustableRow {
+        final LinearLayout row;
+        final TextView valueTv;
+        final ValueSupplier valueSupplier;
+        final StepHandler stepHandler;
+        boolean adjusting = false;
+
+        AdjustableRow(String label, boolean enabled, ValueSupplier valueSupplier, StepHandler stepHandler) {
+            this.valueSupplier = valueSupplier;
+            this.stepHandler = stepHandler;
+
+            row = new LinearLayout(CrispySettingsActivity.this);
+            row.setId(View.generateViewId());
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setBackgroundResource(R.drawable.crispy_menu_item_bg);
+            row.setFocusable(enabled);
+            row.setClickable(enabled);
+            row.setPadding(Math.round(14f * dp), Math.round(12f * dp), Math.round(14f * dp), Math.round(12f * dp));
+
+            TextView labelTv = new TextView(CrispySettingsActivity.this);
+            labelTv.setText(label);
+            labelTv.setTextAppearance(R.style.TextAppearance_Crispy_Body);
+            labelTv.setTextColor(enabled ? colorPrimary : colorMuted);
+            row.addView(labelTv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            valueTv = new TextView(CrispySettingsActivity.this);
+            valueTv.setTextAppearance(R.style.TextAppearance_Crispy_HeroSubtitle);
+            valueTv.setTextColor(enabled ? colorSecondary : colorMuted);
+            row.addView(valueTv);
+            refreshText();
+
+            if (enabled) {
+                row.setOnClickListener(v -> {
+                    if (adjusting) exitAdjustMode();
+                    else enterAdjustMode();
+                });
+                row.setOnKeyListener((v, keyCode, event) -> {
+                    if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
+                    if (adjusting) {
+                        if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
+                            stepHandler.onStep(-1);
+                            refreshText();
+                            return true;
+                        }
+                        if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                            stepHandler.onStep(1);
+                            refreshText();
+                            return true;
+                        }
+                        if (keyCode == KeyEvent.KEYCODE_DPAD_UP || keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                            // Lock vertical focus while adjusting so you never drift off the setting.
+                            return true;
+                        }
+                        if (keyCode == KeyEvent.KEYCODE_BACK) {
+                            exitAdjustMode();
+                            return true;
+                        }
+                        return false;
+                    } else {
+                        if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
+                            focusActiveNavItem();
+                            return true;
+                        }
+                        if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                            return true;
+                        }
+                        return false;
+                    }
+                });
+            }
+        }
+
+        void enterAdjustMode() {
+            if (activeAdjustRow != null && activeAdjustRow != this) {
+                activeAdjustRow.exitAdjustMode();
+            }
+            adjusting = true;
+            activeAdjustRow = this;
+            refreshText();
+        }
+
+        void exitAdjustMode() {
+            adjusting = false;
+            if (activeAdjustRow == this) activeAdjustRow = null;
+            refreshText();
+            row.requestFocus();
+        }
+
+        void refreshText() {
+            String val = valueSupplier.get();
+            if (adjusting) {
+                valueTv.setText("\u25C2  " + val + "  \u25B8");
+                valueTv.setTypeface(interBold);
+                valueTv.setTextColor(colorPrimary);
+            } else {
+                valueTv.setText(val);
+                valueTv.setTypeface(interRegular);
+                valueTv.setTextColor(row.isFocusable() ? colorSecondary : colorMuted);
+            }
+        }
+    }
+
+    private void addAdjustableRow(String label, boolean enabled, ValueSupplier supplier, StepHandler stepHandler) {
+        AdjustableRow adj = new AdjustableRow(label, enabled, supplier, stepHandler);
+        rightContent.addView(adj.row, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        addHairline(rightContent);
+    }
+
+    private void addToggleOrActionRow(String label, String value, boolean enabled, Runnable onClick) {
         LinearLayout row = new LinearLayout(this);
         row.setId(View.generateViewId());
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -500,18 +606,14 @@ public final class CrispySettingsActivity extends Activity {
         if (enabled) {
             if (onClick != null) row.setOnClickListener(v -> onClick.run());
             row.setOnKeyListener((v, keyCode, event) -> {
-                if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
-                if (onStep != null && keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
-                    onStep.onStep(1);
-                    return true;
-                }
-                if (onStep != null && keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
-                    onStep.onStep(-1);
-                    return true;
-                }
-                if (onStep == null && keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
-                    focusActiveNavItem();
-                    return true;
+                if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                    if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
+                        focusActiveNavItem();
+                        return true;
+                    }
+                    if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                        return true;
+                    }
                 }
                 return false;
             });
@@ -520,10 +622,6 @@ public final class CrispySettingsActivity extends Activity {
         rightContent.addView(row, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         addHairline(rightContent);
-    }
-
-    private void addStaticInfoRow(String label, String value) {
-        addValueRow(label, value, false, null, null);
     }
 
     private TextView makeSmallActionButton(String text, boolean enabled) {
@@ -559,21 +657,26 @@ public final class CrispySettingsActivity extends Activity {
         }
     }
 
-    private void focusFirstRightControl() {
-        View first = findFirstFocusable(rightContent);
-        if (first != null) first.requestFocus();
+    private void focusRightControlAt(int targetIndex) {
+        List<View> focusables = new ArrayList<>();
+        collectFocusables(rightContent, focusables);
+        if (focusables.isEmpty()) return;
+        int idx = Math.max(0, Math.min(targetIndex, focusables.size() - 1));
+        View target = focusables.get(idx);
+        target.post(target::requestFocus);
     }
 
-    private static View findFirstFocusable(View root) {
-        if (root.isFocusable() && root.getVisibility() == View.VISIBLE) return root;
+    private static void collectFocusables(View root, List<View> out) {
+        if (root.isFocusable() && root.getVisibility() == View.VISIBLE) {
+            out.add(root);
+            return;
+        }
         if (root instanceof ViewGroup) {
             ViewGroup vg = (ViewGroup) root;
             for (int i = 0; i < vg.getChildCount(); i++) {
-                View found = findFirstFocusable(vg.getChildAt(i));
-                if (found != null) return found;
+                collectFocusables(vg.getChildAt(i), out);
             }
         }
-        return null;
     }
 
     private static boolean isDescendantOf(View child, ViewGroup ancestor) {

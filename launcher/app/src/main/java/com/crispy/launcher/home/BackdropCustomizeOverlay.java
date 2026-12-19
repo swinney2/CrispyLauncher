@@ -1,6 +1,7 @@
 package com.crispy.launcher.home;
 
 import android.app.Activity;
+import android.graphics.Typeface;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
@@ -17,8 +18,9 @@ import java.util.List;
 
 /**
  * Live Backdrop & Frosted Glass customization overlay over the real Home screen (Screen 16).
- * Left/Right adjusts sliders in 5% steps, Up/Down moves between controls, Back exits and restores carousel focus.
- * Persists live without a Save button.
+ * For adjustable controls (Surface opacity, Backdrop blur, Backdrop brightness):
+ * click OK to enter adjust mode ("◄ value ►"), Left/Right changes live in-place without losing focus,
+ * and OK or Back exits adjust mode. Back while browsing closes the overlay and restores carousel focus.
  */
 public final class BackdropCustomizeOverlay {
 
@@ -33,9 +35,15 @@ public final class BackdropCustomizeOverlay {
     private final SettingsPrefsStore settings;
     private final Callback callback;
     private final float dp;
+    private final Typeface interRegular;
+    private final Typeface interBold;
+    private final int colorPrimary;
+    private final int colorSecondary;
+    private final int colorMuted;
 
     private boolean showing = false;
     private int focusedRowIndex = 0;
+    private OverlayAdjustRow activeAdjustRow = null;
 
     public BackdropCustomizeOverlay(
             Activity activity,
@@ -50,6 +58,11 @@ public final class BackdropCustomizeOverlay {
         this.settings = settings;
         this.callback = callback;
         this.dp = activity.getResources().getDisplayMetrics().density;
+        this.interRegular = activity.getResources().getFont(R.font.inter_regular);
+        this.interBold = activity.getResources().getFont(R.font.inter_bold);
+        this.colorPrimary = activity.getResources().getColor(R.color.crispy_color_text_primary, null);
+        this.colorSecondary = activity.getResources().getColor(R.color.crispy_color_text_secondary, null);
+        this.colorMuted = activity.getResources().getColor(R.color.crispy_color_text_muted, null);
     }
 
     public boolean isShowing() {
@@ -59,11 +72,16 @@ public final class BackdropCustomizeOverlay {
     public void show() {
         showing = true;
         focusedRowIndex = 0;
+        activeAdjustRow = null;
         renderOverlay();
     }
 
     public void dismiss() {
         if (!showing) return;
+        if (activeAdjustRow != null) {
+            activeAdjustRow.exitAdjustMode();
+            return;
+        }
         showing = false;
         overlayHost.removeAllViews();
         overlayHost.setVisibility(View.GONE);
@@ -72,10 +90,15 @@ public final class BackdropCustomizeOverlay {
     }
 
     private void renderOverlay() {
+        activeAdjustRow = null;
+
         FrameLayout scrim = new FrameLayout(activity);
         scrim.setBackgroundColor(0x33000000);
         scrim.setClickable(true);
-        scrim.setOnClickListener(v -> dismiss());
+        scrim.setOnClickListener(v -> {
+            activeAdjustRow = null;
+            dismiss();
+        });
 
         LinearLayout panel = new LinearLayout(activity);
         panel.setOrientation(LinearLayout.VERTICAL);
@@ -97,38 +120,40 @@ public final class BackdropCustomizeOverlay {
         panel.addView(heading, hlp);
 
         boolean glassOn = settings.isFrostedGlassEnabled();
-        int opacity = settings.getSurfaceOpacity();
         boolean backdropOn = settings.isBackdropEnabled();
-        SettingsPrefsStore.BlurLevel blur = settings.getBackdropBlur();
-        int brightness = settings.getBackdropBrightness();
 
         List<View> rows = new ArrayList<>();
-        rows.add(addControlRow(panel, 0, "Frosted glass", glassOn ? "On" : "Off", true, delta -> {
+        rows.add(addToggleRow(panel, 0, "Frosted glass", glassOn ? "On" : "Off", true, () -> {
             settings.setFrostedGlassEnabled(!settings.isFrostedGlassEnabled());
-            notifyAndRefresh(0);
+            focusedRowIndex = 0;
+            if (callback != null) callback.onAppearanceChanged();
+            renderOverlay();
         }));
-        rows.add(addControlRow(panel, 1, "Surface opacity",
-                glassOn ? opacity + "%" : opacity + "% (Off)", glassOn, delta -> {
-                    if (!settings.isFrostedGlassEnabled()) return;
-                    settings.setSurfaceOpacity(settings.getSurfaceOpacity() + delta * 5);
-                    notifyAndRefresh(1);
-                }));
-        rows.add(addControlRow(panel, 2, "Show backdrop", backdropOn ? "On" : "Off", true, delta -> {
+        rows.add(addAdjustRow(panel, 1, "Surface opacity", glassOn,
+                () -> settings.isFrostedGlassEnabled()
+                        ? settings.getSurfaceOpacity() + "%"
+                        : settings.getSurfaceOpacity() + "% (Off)",
+                delta -> settings.setSurfaceOpacity(settings.getSurfaceOpacity() + delta * 5)));
+        rows.add(addToggleRow(panel, 2, "Show backdrop", backdropOn ? "On" : "Off", true, () -> {
             settings.setBackdropEnabled(!settings.isBackdropEnabled());
-            notifyAndRefresh(2);
+            focusedRowIndex = 2;
+            if (callback != null) callback.onAppearanceChanged();
+            renderOverlay();
         }));
-        rows.add(addControlRow(panel, 3, "Backdrop blur", blur.label, backdropOn, delta -> {
-            SettingsPrefsStore.BlurLevel next = delta >= 0 ? settings.getBackdropBlur().next() : settings.getBackdropBlur().prev();
-            settings.setBackdropBlur(next);
-            notifyAndRefresh(3);
-        }));
-        rows.add(addControlRow(panel, 4, "Backdrop brightness", brightness + "%", backdropOn, delta -> {
-            settings.setBackdropBrightness(settings.getBackdropBrightness() + delta * 5);
-            notifyAndRefresh(4);
-        }));
+        rows.add(addAdjustRow(panel, 3, "Backdrop blur", backdropOn,
+                () -> settings.getBackdropBlur().label,
+                delta -> {
+                    SettingsPrefsStore.BlurLevel next = delta >= 0
+                            ? settings.getBackdropBlur().next()
+                            : settings.getBackdropBlur().prev();
+                    settings.setBackdropBlur(next);
+                }));
+        rows.add(addAdjustRow(panel, 4, "Backdrop brightness", backdropOn,
+                () -> settings.getBackdropBrightness() + "%",
+                delta -> settings.setBackdropBrightness(settings.getBackdropBrightness() + delta * 5)));
 
         TextView footer = new TextView(activity);
-        footer.setText("Use \u2190 and \u2192 to adjust \u00B7 Back to finish");
+        footer.setText("Press OK to adjust \u00B7 \u2190 / \u2192 to change \u00B7 OK or Back when done");
         footer.setTextAppearance(R.style.TextAppearance_Crispy_Caption);
         footer.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(
@@ -144,6 +169,8 @@ public final class BackdropCustomizeOverlay {
             View r = focusableRows.get(i);
             r.setNextFocusUpId(focusableRows.get(Math.max(0, i - 1)).getId());
             r.setNextFocusDownId(focusableRows.get(Math.min(focusableRows.size() - 1, i + 1)).getId());
+            r.setNextFocusLeftId(r.getId());
+            r.setNextFocusRightId(r.getId());
         }
 
         overlayHost.removeAllViews();
@@ -158,17 +185,15 @@ public final class BackdropCustomizeOverlay {
         if (target != null) target.post(target::requestFocus);
     }
 
-    private void notifyAndRefresh(int rowIndex) {
-        focusedRowIndex = rowIndex;
-        if (callback != null) callback.onAppearanceChanged();
-        renderOverlay();
+    private interface ValueSupplier {
+        String get();
     }
 
     private interface Stepper {
         void step(int delta);
     }
 
-    private View addControlRow(LinearLayout parent, int index, String label, String value, boolean enabled, Stepper stepper) {
+    private View addToggleRow(LinearLayout parent, int index, String label, String value, boolean enabled, Runnable onToggle) {
         LinearLayout row = new LinearLayout(activity);
         row.setId(View.generateViewId());
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -178,40 +203,30 @@ public final class BackdropCustomizeOverlay {
         row.setClickable(enabled);
         row.setPadding(Math.round(14f * dp), Math.round(9f * dp), Math.round(14f * dp), Math.round(9f * dp));
 
-        int primary = activity.getResources().getColor(R.color.crispy_color_text_primary, null);
-        int secondary = activity.getResources().getColor(R.color.crispy_color_text_secondary, null);
-        int muted = activity.getResources().getColor(R.color.crispy_color_text_muted, null);
-
         TextView lTv = new TextView(activity);
         lTv.setText(label);
         lTv.setTextAppearance(R.style.TextAppearance_Crispy_Body);
-        lTv.setTextColor(enabled ? primary : muted);
+        lTv.setTextColor(enabled ? colorPrimary : colorMuted);
         row.addView(lTv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         TextView vTv = new TextView(activity);
         vTv.setText(value);
         vTv.setTextAppearance(R.style.TextAppearance_Crispy_HeroSubtitle);
-        vTv.setTextColor(enabled ? secondary : muted);
+        vTv.setTextColor(enabled ? colorSecondary : colorMuted);
         row.addView(vTv);
 
         if (enabled) {
             row.setOnFocusChangeListener((v, hasFocus) -> {
                 if (hasFocus) focusedRowIndex = index;
             });
-            row.setOnClickListener(v -> stepper.step(1));
+            row.setOnClickListener(v -> onToggle.run());
             row.setOnKeyListener((v, keyCode, event) -> {
-                if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
-                if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
-                    stepper.step(1);
-                    return true;
-                }
-                if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
-                    stepper.step(-1);
-                    return true;
-                }
-                if (keyCode == KeyEvent.KEYCODE_BACK) {
-                    dismiss();
-                    return true;
+                if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                    if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) return true;
+                    if (keyCode == KeyEvent.KEYCODE_BACK) {
+                        dismiss();
+                        return true;
+                    }
                 }
                 return false;
             });
@@ -222,5 +237,119 @@ public final class BackdropCustomizeOverlay {
         lp.topMargin = Math.round(2f * dp);
         parent.addView(row, lp);
         return row;
+    }
+
+    private View addAdjustRow(LinearLayout parent, int index, String label, boolean enabled,
+                              ValueSupplier supplier, Stepper stepper) {
+        OverlayAdjustRow adj = new OverlayAdjustRow(index, label, enabled, supplier, stepper);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = Math.round(2f * dp);
+        parent.addView(adj.row, lp);
+        return adj.row;
+    }
+
+    private final class OverlayAdjustRow {
+        final LinearLayout row;
+        final TextView valueTv;
+        final ValueSupplier supplier;
+        final Stepper stepper;
+        boolean adjusting = false;
+
+        OverlayAdjustRow(int index, String label, boolean enabled, ValueSupplier supplier, Stepper stepper) {
+            this.supplier = supplier;
+            this.stepper = stepper;
+
+            row = new LinearLayout(activity);
+            row.setId(View.generateViewId());
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setBackgroundResource(R.drawable.crispy_menu_item_bg);
+            row.setFocusable(enabled);
+            row.setClickable(enabled);
+            row.setPadding(Math.round(14f * dp), Math.round(9f * dp), Math.round(14f * dp), Math.round(9f * dp));
+
+            TextView lTv = new TextView(activity);
+            lTv.setText(label);
+            lTv.setTextAppearance(R.style.TextAppearance_Crispy_Body);
+            lTv.setTextColor(enabled ? colorPrimary : colorMuted);
+            row.addView(lTv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            valueTv = new TextView(activity);
+            valueTv.setTextAppearance(R.style.TextAppearance_Crispy_HeroSubtitle);
+            row.addView(valueTv);
+            refreshText();
+
+            if (enabled) {
+                row.setOnFocusChangeListener((v, hasFocus) -> {
+                    if (hasFocus) focusedRowIndex = index;
+                });
+                row.setOnClickListener(v -> {
+                    if (adjusting) exitAdjustMode();
+                    else enterAdjustMode();
+                });
+                row.setOnKeyListener((v, keyCode, event) -> {
+                    if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
+                    if (adjusting) {
+                        if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
+                            stepper.step(-1);
+                            refreshText();
+                            if (callback != null) callback.onAppearanceChanged();
+                            return true;
+                        }
+                        if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                            stepper.step(1);
+                            refreshText();
+                            if (callback != null) callback.onAppearanceChanged();
+                            return true;
+                        }
+                        if (keyCode == KeyEvent.KEYCODE_DPAD_UP || keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                            return true;
+                        }
+                        if (keyCode == KeyEvent.KEYCODE_BACK) {
+                            exitAdjustMode();
+                            return true;
+                        }
+                        return false;
+                    } else {
+                        if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) return true;
+                        if (keyCode == KeyEvent.KEYCODE_BACK) {
+                            dismiss();
+                            return true;
+                        }
+                        return false;
+                    }
+                });
+            }
+        }
+
+        void enterAdjustMode() {
+            if (activeAdjustRow != null && activeAdjustRow != this) {
+                activeAdjustRow.exitAdjustMode();
+            }
+            adjusting = true;
+            activeAdjustRow = this;
+            refreshText();
+        }
+
+        void exitAdjustMode() {
+            adjusting = false;
+            if (activeAdjustRow == this) activeAdjustRow = null;
+            refreshText();
+            row.requestFocus();
+        }
+
+        void refreshText() {
+            String val = supplier.get();
+            if (adjusting) {
+                valueTv.setText("\u25C2  " + val + "  \u25B8");
+                valueTv.setTypeface(interBold);
+                valueTv.setTextColor(colorPrimary);
+            } else {
+                valueTv.setText(val);
+                valueTv.setTypeface(interRegular);
+                valueTv.setTextColor(row.isFocusable() ? colorSecondary : colorMuted);
+            }
+        }
     }
 }
