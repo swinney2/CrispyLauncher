@@ -1,5 +1,6 @@
 package com.crispy.launcher.home;
 
+import android.animation.ValueAnimator;
 import android.graphics.Bitmap;
 import android.graphics.drawable.Drawable;
 import android.os.Handler;
@@ -13,7 +14,7 @@ import com.crispy.launcher.media.BackdropParams;
  * Debounced (180ms) two-layer cross-fading (260ms) atmospheric backdrop controller.
  * Always displays filtered backdrop bitmaps at full 1.0 alpha — brightness and contrast
  * are baked into the filter and dark overlay rather than ImageView alpha.
- * Uses BackdropBlurRenderer.cacheKey() so keys match strictly.
+ * Drives GlassLightSource in exact lockstep with the backdrop crossfade.
  */
 public final class CrossfadeBackdropHelper {
 
@@ -24,6 +25,8 @@ public final class CrossfadeBackdropHelper {
     private final ImageView frontLayer;
     private final Handler handler = new Handler(Looper.getMainLooper());
 
+    private GlassLightSource glassLightSource;
+    private ValueAnimator fadeAnimator;
     private Runnable pendingDebounce;
     private String activeKey = "";
     private String pendingKey = "";
@@ -31,6 +34,10 @@ public final class CrossfadeBackdropHelper {
     public CrossfadeBackdropHelper(ImageView backLayer, ImageView frontLayer) {
         this.backLayer = backLayer;
         this.frontLayer = frontLayer;
+    }
+
+    public void setGlassLightSource(GlassLightSource source) {
+        this.glassLightSource = source;
     }
 
     public void update(String key, Bitmap sourceBitmap, BackdropParams params, boolean enabled, boolean immediate) {
@@ -41,10 +48,25 @@ public final class CrossfadeBackdropHelper {
         if (!enabled || sourceBitmap == null || sourceBitmap.isRecycled() || params == null) {
             pendingKey = "";
             activeKey = "";
-            frontLayer.animate().cancel();
-            backLayer.animate().cancel();
-            frontLayer.animate().alpha(0f).setDuration(CROSSFADE_MS).start();
-            backLayer.animate().alpha(0f).setDuration(CROSSFADE_MS).start();
+            cancelAnimator();
+            final float startFront = frontLayer.getAlpha();
+            final float startBack = backLayer.getAlpha();
+            if (glassLightSource != null) {
+                glassLightSource.clearBackdropLight();
+            }
+            if (startFront < 0.01f && startBack < 0.01f) {
+                frontLayer.setAlpha(0f);
+                backLayer.setAlpha(0f);
+                return;
+            }
+            fadeAnimator = ValueAnimator.ofFloat(1f, 0f);
+            fadeAnimator.setDuration(CROSSFADE_MS);
+            fadeAnimator.addUpdateListener(anim -> {
+                float a = (Float) anim.getAnimatedValue();
+                frontLayer.setAlpha(startFront * a);
+                backLayer.setAlpha(startBack * a);
+            });
+            fadeAnimator.start();
             return;
         }
 
@@ -53,7 +75,12 @@ public final class CrossfadeBackdropHelper {
 
         if (expectedKey.equals(activeKey)) {
             if (frontLayer.getAlpha() < 0.99f) {
-                frontLayer.animate().alpha(1f).setDuration(140L).start();
+                cancelAnimator();
+                frontLayer.setAlpha(1f);
+                backLayer.setAlpha(0f);
+                if (glassLightSource != null) {
+                    glassLightSource.setCrossfadeProgress(1f);
+                }
             }
             return;
         }
@@ -80,25 +107,53 @@ public final class CrossfadeBackdropHelper {
             handler.removeCallbacks(pendingDebounce);
             pendingDebounce = null;
         }
+        cancelAnimator();
+    }
+
+    private void cancelAnimator() {
+        if (fadeAnimator != null) {
+            fadeAnimator.cancel();
+            fadeAnimator = null;
+        }
+        frontLayer.animate().cancel();
+        backLayer.animate().cancel();
     }
 
     private void crossfadeTo(Bitmap nextBlurred, String key) {
-        frontLayer.animate().cancel();
-        backLayer.animate().cancel();
+        cancelAnimator();
 
         Drawable previous = frontLayer.getDrawable();
         float prevAlpha = frontLayer.getAlpha();
-        if (previous != null && prevAlpha > 0.01f) {
+        final boolean hasBack = previous != null && prevAlpha > 0.01f;
+        if (hasBack) {
             backLayer.setImageDrawable(previous);
             backLayer.setAlpha(prevAlpha);
-            backLayer.animate().alpha(0f).setDuration(CROSSFADE_MS).start();
         } else {
             backLayer.setAlpha(0f);
         }
 
         frontLayer.setImageBitmap(nextBlurred);
         frontLayer.setAlpha(0f);
-        frontLayer.animate().alpha(1f).setDuration(CROSSFADE_MS).start();
+
+        final Bitmap prevLight = glassLightSource != null ? glassLightSource.getCurrLight() : null;
+        final Bitmap nextLight = BackdropBlurRenderer.getCachedGlassLight(key);
+        if (glassLightSource != null) {
+            glassLightSource.setBackdropLight(prevLight, nextLight, 0f);
+        }
+
         activeKey = key;
+        fadeAnimator = ValueAnimator.ofFloat(0f, 1f);
+        fadeAnimator.setDuration(CROSSFADE_MS);
+        fadeAnimator.addUpdateListener(anim -> {
+            float t = (Float) anim.getAnimatedValue();
+            frontLayer.setAlpha(t);
+            if (hasBack) {
+                backLayer.setAlpha(prevAlpha * (1f - t));
+            }
+            if (glassLightSource != null) {
+                glassLightSource.setCrossfadeProgress(t);
+            }
+        });
+        fadeAnimator.start();
     }
 }

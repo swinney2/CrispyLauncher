@@ -146,7 +146,7 @@
                 android:layout_height="256dp"
                 android:layout_weight="1.1"
                 android:background="@drawable/crispy_card_matte_bg"
-                android:clipToOutline="true">
+                android:clipToOutline="false">
 
                 <ImageView
                     android:id="@+id/crispy_details_art_photo"

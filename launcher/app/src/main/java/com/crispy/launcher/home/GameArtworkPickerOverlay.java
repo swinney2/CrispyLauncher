@@ -129,6 +129,11 @@ public final class GameArtworkPickerOverlay {
     private final FrameLayout overlayHost;
     private final ViewGroup backgroundContent;
     private final Callback callback;
+    private GlassLightSource glassLightSource;
+
+    public void setGlassLightSource(GlassLightSource source) {
+        this.glassLightSource = source;
+    }
     private final float dp;
     private final Typeface interRegular;
     private final Typeface interBold;
@@ -213,7 +218,7 @@ public final class GameArtworkPickerOverlay {
         LinearLayout panel = new LinearLayout(activity);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setClickable(true);
-        CrispyGlassSurface.applyPanel(panel, activity, new SettingsPrefsStore(activity), 16f);
+        CrispyGlassSurface.applyPanel(panel, activity, new SettingsPrefsStore(activity), glassLightSource);
         int padH = Math.round(20f * dp);
         int padV = Math.round(14f * dp);
         panel.setPadding(padH, padV, padH, padV);
@@ -377,7 +382,7 @@ public final class GameArtworkPickerOverlay {
         tv.setTypeface(interRegular);
         tv.setTextSize(12f);
         tv.setTextColor(colorTextSecondary);
-        tv.setBackgroundResource(R.drawable.crispy_filter_pill_bg);
+        CrispyGlassSurface.applyFilterPill(tv, activity, new SettingsPrefsStore(activity), glassLightSource);
         tv.setMaxLines(1);
         tv.setEllipsize(TextUtils.TruncateAt.END);
         tv.setMaxWidth(Math.round(220f * dp));
@@ -436,7 +441,7 @@ public final class GameArtworkPickerOverlay {
         tv.setTypeface(interRegular);
         tv.setTextSize(14f);
         tv.setTextColor(colorTextSecondary);
-        tv.setBackgroundResource(R.drawable.crispy_filter_pill_bg);
+        CrispyGlassSurface.applyFilterPill(tv, activity, new SettingsPrefsStore(activity), glassLightSource);
         int ph = Math.round(16f * dp);
         int pv = Math.round(8f * dp);
         tv.setPadding(ph, pv, ph, pv);
@@ -794,7 +799,7 @@ public final class GameArtworkPickerOverlay {
         tv.setTypeface(interRegular);
         tv.setTextSize(12f);
         tv.setTextColor(colorTextPrimary);
-        tv.setBackgroundResource(R.drawable.crispy_filter_pill_bg);
+        CrispyGlassSurface.applyFilterPill(tv, activity, new SettingsPrefsStore(activity), glassLightSource);
         tv.setMaxLines(1);
         tv.setEllipsize(TextUtils.TruncateAt.END);
         tv.setMaxWidth(Math.round(280f * dp));

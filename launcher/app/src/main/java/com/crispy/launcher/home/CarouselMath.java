@@ -15,11 +15,27 @@ public final class CarouselMath {
     public static final float SCALE_FAR = 0.74f;
     public static final float SCALE_OUT = 0.64f;
 
-    /** Symmetrical brightness/alpha factors by distance from center (0, 1, 2, 3+). */
-    public static final float ALPHA_CENTER = 1.00f;
-    public static final float ALPHA_NEAR = 0.90f;
-    public static final float ALPHA_FAR = 0.79f;
-    public static final float ALPHA_OUT = 0.00f;
+    /** Split fade curves by distance from center (center, next, outer, offscreen). */
+    public static final float GLASS_FADE_CENTER = 1.00f;
+    public static final float GLASS_FADE_NEAR = 0.65f;
+    public static final float GLASS_FADE_FAR = 0.35f;
+    public static final float GLASS_FADE_OUT = 0.00f;
+
+    public static final float CONTENT_FADE_CENTER = 1.00f;
+    public static final float CONTENT_FADE_NEAR = 0.80f;
+    public static final float CONTENT_FADE_FAR = 0.55f;
+    public static final float CONTENT_FADE_OUT = 0.00f;
+
+    public static final float ARTWORK_FADE_CENTER = 1.00f;
+    public static final float ARTWORK_FADE_NEAR = 0.80f;
+    public static final float ARTWORK_FADE_FAR = 0.55f;
+    public static final float ARTWORK_FADE_OUT = 0.00f;
+
+    /** Legacy aliases matching icon/label fade curve. */
+    public static final float ALPHA_CENTER = CONTENT_FADE_CENTER;
+    public static final float ALPHA_NEAR = CONTENT_FADE_NEAR;
+    public static final float ALPHA_FAR = CONTENT_FADE_FAR;
+    public static final float ALPHA_OUT = CONTENT_FADE_OUT;
 
     private CarouselMath() {}
 
@@ -63,15 +79,34 @@ public final class CarouselMath {
         return SCALE_OUT;
     }
 
+    /** Smoothly interpolated glass surface & console glow fade factor for |offset|. */
+    public static float glassFadeForDistance(float absDist) {
+        return fadeCurve(absDist, GLASS_FADE_CENTER, GLASS_FADE_NEAR, GLASS_FADE_FAR, GLASS_FADE_OUT);
+    }
+
+    /** Smoothly interpolated icon & label fade factor for |offset|. */
+    public static float contentFadeForDistance(float absDist) {
+        return fadeCurve(absDist, CONTENT_FADE_CENTER, CONTENT_FADE_NEAR, CONTENT_FADE_FAR, CONTENT_FADE_OUT);
+    }
+
+    /** Smoothly interpolated artwork card fade factor for |offset|. */
+    public static float artworkFadeForDistance(float absDist) {
+        return fadeCurve(absDist, ARTWORK_FADE_CENTER, ARTWORK_FADE_NEAR, ARTWORK_FADE_FAR, ARTWORK_FADE_OUT);
+    }
+
     /**
      * Smoothly interpolated alpha/brightness factor for a fractional distance from center (|offset|).
      */
     public static float alphaForDistance(float absDist) {
-        if (absDist <= 0f) return ALPHA_CENTER;
-        if (absDist <= 1f) return lerp(ALPHA_CENTER, ALPHA_NEAR, absDist);
-        if (absDist <= 2f) return lerp(ALPHA_NEAR, ALPHA_FAR, absDist - 1f);
-        if (absDist <= 3f) return lerp(ALPHA_FAR, ALPHA_OUT, absDist - 2f);
-        return ALPHA_OUT;
+        return contentFadeForDistance(absDist);
+    }
+
+    private static float fadeCurve(float absDist, float c, float n, float f, float o) {
+        if (absDist <= 0f) return c;
+        if (absDist <= 1f) return lerp(c, n, absDist);
+        if (absDist <= 2f) return lerp(n, f, absDist - 1f);
+        if (absDist <= 3f) return lerp(f, o, absDist - 2f);
+        return o;
     }
 
     /**

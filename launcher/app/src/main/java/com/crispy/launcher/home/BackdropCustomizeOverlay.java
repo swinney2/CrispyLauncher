@@ -37,6 +37,11 @@ public final class BackdropCustomizeOverlay {
     private final ViewGroup backgroundContent;
     private final SettingsPrefsStore settings;
     private final Callback callback;
+    private GlassLightSource glassLightSource;
+
+    public void setGlassLightSource(GlassLightSource source) {
+        this.glassLightSource = source;
+    }
     private final float dp;
     private final Typeface interRegular;
     private final Typeface interBold;
@@ -108,7 +113,7 @@ public final class BackdropCustomizeOverlay {
 
         LinearLayout panel = new LinearLayout(activity);
         panel.setOrientation(LinearLayout.VERTICAL);
-        CrispyGlassSurface.applyPanel(panel, activity, settings, 16f);
+        CrispyGlassSurface.applyPanel(panel, activity, settings, glassLightSource);
         int padH = Math.round(18f * dp);
         panel.setPadding(padH, Math.round(12f * dp), padH, Math.round(10f * dp));
         FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(
@@ -239,7 +244,7 @@ public final class BackdropCustomizeOverlay {
         row.setId(View.generateViewId());
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setBackgroundResource(R.drawable.crispy_menu_item_bg);
+        CrispyGlassSurface.applyMenuRow(row, activity, settings, glassLightSource);
         row.setFocusable(enabled);
         row.setClickable(enabled);
         row.setPadding(Math.round(14f * dp), Math.round(4f * dp), Math.round(14f * dp), Math.round(4f * dp));
@@ -306,7 +311,7 @@ public final class BackdropCustomizeOverlay {
             row.setId(View.generateViewId());
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setBackgroundResource(R.drawable.crispy_menu_item_bg);
+            CrispyGlassSurface.applyMenuRow(row, activity, settings, glassLightSource);
             row.setFocusable(enabled);
             row.setClickable(enabled);
             row.setPadding(Math.round(14f * dp), Math.round(4f * dp), Math.round(14f * dp), Math.round(4f * dp));

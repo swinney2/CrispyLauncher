@@ -33,6 +33,11 @@ public final class AppContextMenuOverlay {
     private final FrameLayout overlayHost;
     private final ViewGroup backgroundContent;
     private final Callback callback;
+    private GlassLightSource glassLightSource;
+
+    public void setGlassLightSource(GlassLightSource source) {
+        this.glassLightSource = source;
+    }
 
     private View rootView;
     private HomeItem currentItem;
@@ -61,7 +66,9 @@ public final class AppContextMenuOverlay {
         currentItem = item;
         rootView = LayoutInflater.from(activity).inflate(R.layout.overlay_app_context_menu, overlayHost, false);
         View panel = rootView.findViewById(R.id.crispy_app_menu_panel);
-        CrispyGlassSurface.applyPanel(panel, activity, new com.crispy.launcher.settings.SettingsPrefsStore(activity), 16f);
+        com.crispy.launcher.settings.SettingsPrefsStore glassSettings =
+                new com.crispy.launcher.settings.SettingsPrefsStore(activity);
+        CrispyGlassSurface.applyPanel(panel, activity, glassSettings, glassLightSource);
         overlayHost.removeAllViews();
         overlayHost.addView(rootView);
         overlayHost.setVisibility(View.VISIBLE);
@@ -86,6 +93,11 @@ public final class AppContextMenuOverlay {
         View btnMove = rootView.findViewById(R.id.crispy_menu_move);
         View btnHide = rootView.findViewById(R.id.crispy_menu_hide);
         View btnInfo = rootView.findViewById(R.id.crispy_menu_app_info);
+        for (View row : new View[]{btnOpen, btnFav, btnMove, btnHide, btnInfo}) {
+            if (row != null) {
+                CrispyGlassSurface.applyMenuRow(row, activity, glassSettings, glassLightSource);
+            }
+        }
 
         favIcon.setImageResource(isFavourite ? R.drawable.ic_crispy_star_filled : R.drawable.ic_crispy_star_outline);
         favLabel.setText(isFavourite ? R.string.crispy_menu_remove_favourite : R.string.crispy_menu_add_favourite);

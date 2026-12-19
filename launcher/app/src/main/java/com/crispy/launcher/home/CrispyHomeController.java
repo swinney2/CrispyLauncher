@@ -75,6 +75,7 @@ public final class CrispyHomeController {
     private final View backdropTint;
     private final BackdropOverlayView backdropOverlayView;
     private final CrossfadeBackdropHelper backdropHelper;
+    private final GlassLightSource glassLightSource = new GlassLightSource();
     private final ViewGroup mainContent;
     private final TextView headerClock;
     private final ImageButton btnSearch;
@@ -133,6 +134,10 @@ public final class CrispyHomeController {
         ImageView backdropImageBack = activity.findViewById(R.id.crispy_backdrop_image_back);
         ImageView backdropImageFront = activity.findViewById(R.id.crispy_backdrop_image);
         backdropHelper = new CrossfadeBackdropHelper(backdropImageBack, backdropImageFront);
+        backdropHelper.setGlassLightSource(glassLightSource);
+        android.util.DisplayMetrics dm = activity.getResources().getDisplayMetrics();
+        glassLightSource.setScreenSize(dm.widthPixels, dm.heightPixels);
+        glassLightSource.updateSettings(settingsStore);
         applyOverlayProfile();
         mainContent = activity.findViewById(R.id.crispy_content);
         headerClock = activity.findViewById(R.id.crispy_header_clock);
@@ -143,6 +148,10 @@ public final class CrispyHomeController {
         heroSubtitle = activity.findViewById(R.id.crispy_hero_subtitle);
         rowSwitcher = activity.findViewById(R.id.crispy_row_switcher);
         carousel = activity.findViewById(R.id.crispy_carousel);
+        carousel.setGlassLightSource(glassLightSource);
+        CrispyGlassSurface.applyHeaderButton(btnSearch, activity, settingsStore, glassLightSource);
+        CrispyGlassSurface.applyHeaderButton(btnWifi, activity, settingsStore, glassLightSource);
+        CrispyGlassSurface.applyHeaderButton(btnSettings, activity, settingsStore, glassLightSource);
         FrameLayout modalOverlay = activity.findViewById(R.id.crispy_modal_overlay);
 
         dp = activity.getResources().getDisplayMetrics().density;
@@ -283,6 +292,13 @@ public final class CrispyHomeController {
                         carousel.requestFocus();
                     }
                 });
+
+        romScanOverlay.setGlassLightSource(glassLightSource);
+        appContextMenu.setGlassLightSource(glassLightSource);
+        gameContextMenu.setGlassLightSource(glassLightSource);
+        artworkPicker.setGlassLightSource(glassLightSource);
+        wifiQuickPanel.setGlassLightSource(glassLightSource);
+        backdropOverlay.setGlassLightSource(glassLightSource);
 
         initRows();
         buildRowSwitcher();
@@ -618,7 +634,7 @@ public final class CrispyHomeController {
             if (lastPlayed != null) {
                 sb.append(" \u00B7 Last played: ").append(lastPlayed.title);
             }
-            list.add(new HomeItem(
+            HomeItem consoleItem = new HomeItem(
                     p.id,
                     HomeItem.Kind.CONSOLE,
                     p.shortLabel,
@@ -626,7 +642,9 @@ public final class CrispyHomeController {
                     p.displayName,
                     activity.getDrawable(p.iconRes),
                     p.backdropTint
-            ));
+            );
+            consoleItem.consoleGlowColor = p.glowColor;
+            list.add(consoleItem);
         }
 
         // Always append a "Scan for games" tile at the end of the Games carousel
@@ -800,15 +818,8 @@ public final class CrispyHomeController {
     }
 
     private void applyAppearanceSettings() {
-        if (settingsStore.isFrostedGlassEnabled()) {
-            // Surface opacity 0..100% maps to subtle translucent charcoal tint (0.28..1.00)
-            // while text, icons, focus outlines, and artwork stay 100% opaque.
-            float frac = 0.28f + 0.72f * (settingsStore.getSurfaceOpacity() / 100f);
-            carousel.setSurfaceOpacityFraction(frac);
-        } else {
-            // Matte fallback: fully opaque charcoal surfaces.
-            carousel.setSurfaceOpacityFraction(1.0f);
-        }
+        glassLightSource.updateSettings(settingsStore);
+        carousel.setGlassSettings(settingsStore.isFrostedGlassEnabled(), settingsStore.getSurfaceOpacity());
         applyOverlayProfile();
     }
 
@@ -1134,6 +1145,7 @@ public final class CrispyHomeController {
         backdropAnimator.addUpdateListener(anim -> {
             currentBackdropColor = (int) anim.getAnimatedValue();
             backdropTint.setBackgroundColor(currentBackdropColor);
+            glassLightSource.setFallbackColor(currentBackdropColor);
         });
         backdropAnimator.start();
     }

@@ -53,6 +53,9 @@ public final class BackdropBlurRenderer {
     private static final String TAG = "Crispy.Backdrop";
     private static final int SAMPLE_W = 320;
     private static final int SAMPLE_H = 180;
+    private static final int LIGHT_W = 160;
+    private static final int LIGHT_H = 90;
+    private static final float LIGHT_BLUR_PCT = 4.0f;
     private static final float GRAYSCALE_CHROMA_THRESHOLD = 0.06f;
 
     private static final float[][] BAYER_4X4 = {
@@ -62,12 +65,25 @@ public final class BackdropBlurRenderer {
             {15f / 16f, 7f / 16f, 13f / 16f, 5f / 16f}
     };
 
+    private static final class CachedPair {
+        final Bitmap backdrop;
+        final Bitmap glassLight;
+
+        CachedPair(Bitmap backdrop, Bitmap glassLight) {
+            this.backdrop = backdrop;
+            this.glassLight = glassLight;
+        }
+    }
+
     private static final class AndroidState {
         static final Handler MAIN = new Handler(Looper.getMainLooper());
-        static final LruCache<String, Bitmap> CACHE = new LruCache<String, Bitmap>(8 * 1024) {
+        static final LruCache<String, CachedPair> CACHE = new LruCache<String, CachedPair>(10 * 1024) {
             @Override
-            protected int sizeOf(String key, Bitmap value) {
-                return Math.max(1, value.getByteCount() / 1024);
+            protected int sizeOf(String key, CachedPair value) {
+                int bytes = 0;
+                if (value.backdrop != null) bytes += value.backdrop.getByteCount();
+                if (value.glassLight != null) bytes += value.glassLight.getByteCount();
+                return Math.max(1, bytes / 1024);
             }
         };
     }
@@ -89,6 +105,14 @@ public final class BackdropBlurRenderer {
         return id + "|" + p.filterCacheKey();
     }
 
+    /** Fast O(1) lookup for the pre-overlay blurred glass-light bitmap matching cacheKey. */
+    public static Bitmap getCachedGlassLight(String cacheKey) {
+        if (cacheKey == null) return null;
+        CachedPair pair = AndroidState.CACHE.get(cacheKey);
+        if (pair == null || pair.glassLight == null || pair.glassLight.isRecycled()) return null;
+        return pair.glassLight;
+    }
+
     public static void render(String uri, Bitmap source, BackdropParams params, Callback callback) {
         if (source == null || source.isRecycled() || callback == null) return;
         final BackdropParams safeParams = params != null
@@ -97,14 +121,15 @@ public final class BackdropBlurRenderer {
         final String key = cacheKey(uri, source, safeParams);
         final long token = SEQ.incrementAndGet();
 
-        Bitmap cached = AndroidState.CACHE.get(key);
-        if (cached != null && !cached.isRecycled()) {
+        CachedPair cached = AndroidState.CACHE.get(key);
+        if (cached != null && cached.backdrop != null && !cached.backdrop.isRecycled()) {
+            final Bitmap hit = cached.backdrop;
             synchronized (LOCK) {
                 pendingRequest = null;
             }
             AndroidState.MAIN.post(() -> {
-                if (token == SEQ.get() && !cached.isRecycled()) {
-                    callback.onReady(key, cached);
+                if (token == SEQ.get() && !hit.isRecycled()) {
+                    callback.onReady(key, hit);
                 }
             });
             return;
@@ -134,13 +159,14 @@ public final class BackdropBlurRenderer {
                     if (req.token != SEQ.get()) continue;
                     if (req.source.isRecycled()) continue;
 
-                    Bitmap cached = AndroidState.CACHE.get(req.key);
-                    if (cached != null && !cached.isRecycled()) {
+                    CachedPair cached = AndroidState.CACHE.get(req.key);
+                    if (cached != null && cached.backdrop != null && !cached.backdrop.isRecycled()) {
+                        final Bitmap hit = cached.backdrop;
                         if (req.token == SEQ.get()) {
                             final RenderRequest done = req;
                             AndroidState.MAIN.post(() -> {
-                                if (done.token == SEQ.get() && !cached.isRecycled()) {
-                                    done.callback.onReady(done.key, cached);
+                                if (done.token == SEQ.get() && !hit.isRecycled()) {
+                                    done.callback.onReady(done.key, hit);
                                 }
                             });
                         }
@@ -162,10 +188,14 @@ public final class BackdropBlurRenderer {
                     Bitmap out = Bitmap.createBitmap(SAMPLE_W, SAMPLE_H, Bitmap.Config.ARGB_8888);
                     out.setPixels(outPix, 0, SAMPLE_W, 0, 0, SAMPLE_W, SAMPLE_H);
 
+                    int[] lightPix = processGlassLightPixels(outPix, SAMPLE_W, SAMPLE_H, LIGHT_W, LIGHT_H);
+                    Bitmap light = Bitmap.createBitmap(LIGHT_W, LIGHT_H, Bitmap.Config.ARGB_8888);
+                    light.setPixels(lightPix, 0, LIGHT_W, 0, 0, LIGHT_W, LIGHT_H);
+
                     long elapsedMs = SystemClock.elapsedRealtime() - startMs;
                     Log.d(TAG, "Rendered " + req.key + " in " + elapsedMs + "ms");
 
-                    AndroidState.CACHE.put(req.key, out);
+                    AndroidState.CACHE.put(req.key, new CachedPair(out, light));
                     if (req.token == SEQ.get()) {
                         final RenderRequest done = req;
                         AndroidState.MAIN.post(() -> {
@@ -326,6 +356,77 @@ public final class BackdropBlurRenderer {
                 int gi = toByte(baseG[i] + dither);
                 int bi = toByte(baseB[i] + dither);
                 out[i] = 0xFF000000 | (ri << 16) | (gi << 8) | bi;
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Pure JVM-testable companion pass: derives the soft pre-overlay light map for glass surfaces.
+     * Downsamples the filtered backdrop (before BackdropOverlayView), blurs further by ~4% of width,
+     * applies a hue-preserving peak cap (<= 0.78), and Bayer-dithers back to 8-bit ARGB.
+     */
+    static int[] processGlassLightPixels(int[] filteredArgb, int srcW, int srcH, int dstW, int dstH) {
+        int n = dstW * dstH;
+        float[] r = new float[n];
+        float[] g = new float[n];
+        float[] b = new float[n];
+        for (int y = 0; y < dstH; y++) {
+            int sy0 = (y * srcH) / dstH;
+            int sy1 = Math.max(sy0 + 1, ((y + 1) * srcH) / dstH);
+            sy1 = Math.min(srcH, sy1);
+            for (int x = 0; x < dstW; x++) {
+                int sx0 = (x * srcW) / dstW;
+                int sx1 = Math.max(sx0 + 1, ((x + 1) * srcW) / dstW);
+                sx1 = Math.min(srcW, sx1);
+                float sr = 0f, sg = 0f, sb = 0f;
+                int count = 0;
+                for (int sy = sy0; sy < sy1; sy++) {
+                    int row = sy * srcW;
+                    for (int sx = sx0; sx < sx1; sx++) {
+                        int c = filteredArgb[row + sx];
+                        sr += ((c >> 16) & 0xFF) / 255f;
+                        sg += ((c >> 8) & 0xFF) / 255f;
+                        sb += (c & 0xFF) / 255f;
+                        count++;
+                    }
+                }
+                int idx = y * dstW + x;
+                float inv = 1f / Math.max(1, count);
+                r[idx] = sr * inv;
+                g[idx] = sg * inv;
+                b[idx] = sb * inv;
+            }
+        }
+
+        float sigma = LIGHT_BLUR_PCT * 0.01f * dstW;
+        if (sigma > 0.05f) {
+            gaussianBlurInPlace(r, g, b, dstW, dstH, sigma);
+        }
+
+        int[] out = new int[n];
+        float cap = GlassContrastMath.GLASS_LIGHT_PEAK_CAP;
+        for (int y = 0; y < dstH; y++) {
+            float[] bayerRow = BAYER_4X4[y & 3];
+            int row = y * dstW;
+            for (int x = 0; x < dstW; x++) {
+                int i = row + x;
+                // Gentle lift for rich glass lighting, then hue-preserving peak cap
+                float rr = r[i] * 1.15f;
+                float gg = g[i] * 1.15f;
+                float bb = b[i] * 1.15f;
+                float maxC = Math.max(rr, Math.max(gg, bb));
+                if (maxC > cap) {
+                    float scale = cap / maxC;
+                    rr *= scale;
+                    gg *= scale;
+                    bb *= scale;
+                }
+                float dither = (bayerRow[x & 3] - 0.5f) / 255f;
+                out[i] = 0xFF000000
+                        | (toByte(rr + dither) << 16)
+                        | (toByte(gg + dither) << 8)
+                        | toByte(bb + dither);
             }
         }
         return out;

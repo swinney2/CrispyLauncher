@@ -18,6 +18,7 @@ public enum ConsolePlatform {
             "SNES",
             R.drawable.ic_console_snes,
             0xFF131924,
+            0xFF8E6BD0,
             "snes9x_libretro_android.so",
             Arrays.asList("sfc", "smc", "fig", "swc")
     ),
@@ -27,6 +28,7 @@ public enum ConsolePlatform {
             "NES",
             R.drawable.ic_console_nes,
             0xFF1E1417,
+            0xFFC8362F,
             "fceumm_libretro_android.so",
             Arrays.asList("nes", "unf", "fds")
     ),
@@ -36,6 +38,7 @@ public enum ConsolePlatform {
             "Nintendo 64",
             R.drawable.ic_console_n64,
             0xFF141D18,
+            0xFF3558D6,
             "mupen64plus_next_gles3_libretro_android.so",
             Arrays.asList("z64", "n64", "v64")
     ),
@@ -45,6 +48,7 @@ public enum ConsolePlatform {
             "PlayStation",
             R.drawable.ic_console_psx,
             0xFF141724,
+            0xFF8494AC,
             "pcsx_rearmed_libretro_android.so",
             Arrays.asList("chd", "pbp", "cue", "m3u")
     ),
@@ -54,6 +58,7 @@ public enum ConsolePlatform {
             "Game Boy Advance",
             R.drawable.ic_console_gba,
             0xFF181424,
+            0xFF5B4BD1,
             "mgba_libretro_android.so",
             Collections.singletonList("gba")
     ),
@@ -63,6 +68,7 @@ public enum ConsolePlatform {
             "Game Boy Color",
             R.drawable.ic_console_gbc,
             0xFF1A1624,
+            0xFF12A5A5,
             "gambatte_libretro_android.so",
             Collections.singletonList("gbc")
     ),
@@ -72,6 +78,7 @@ public enum ConsolePlatform {
             "Game Boy",
             R.drawable.ic_console_gb,
             0xFF161C16,
+            0xFF8E9B32,
             "gambatte_libretro_android.so",
             Collections.singletonList("gb")
     ),
@@ -81,6 +88,7 @@ public enum ConsolePlatform {
             "Genesis",
             R.drawable.ic_console_genesis,
             0xFF141822,
+            0xFFD02434,
             "genesis_plus_gx_libretro_android.so",
             Arrays.asList("md", "gen", "smd", "68k")
     ),
@@ -90,6 +98,7 @@ public enum ConsolePlatform {
             "Nintendo DS",
             R.drawable.ic_console_nds,
             0xFF191922,
+            0xFF5AA3DC,
             "melonds_libretro_android.so",
             Arrays.asList("nds", "dsi")
     ),
@@ -99,6 +108,7 @@ public enum ConsolePlatform {
             "PSP",
             R.drawable.ic_console_psp,
             0xFF151824,
+            0xFF1F78E0,
             "ppsspp_libretro_android.so",
             Collections.singletonList("cso")
     ),
@@ -108,6 +118,7 @@ public enum ConsolePlatform {
             "Dreamcast",
             R.drawable.ic_console_dreamcast,
             0xFF1E1714,
+            0xFFF07A1E,
             "flycast_libretro_android.so",
             Arrays.asList("cdi", "gdi")
     ),
@@ -117,6 +128,7 @@ public enum ConsolePlatform {
             "Master System",
             R.drawable.ic_console_games,
             0xFF161820,
+            0xFFA3162B,
             "genesis_plus_gx_libretro_android.so",
             Collections.singletonList("sms")
     ),
@@ -126,6 +138,7 @@ public enum ConsolePlatform {
             "Game Gear",
             R.drawable.ic_console_gba,
             0xFF161A22,
+            0xFF18B4C6,
             "genesis_plus_gx_libretro_android.so",
             Collections.singletonList("gg")
     ),
@@ -135,6 +148,7 @@ public enum ConsolePlatform {
             "TurboGrafx-16",
             R.drawable.ic_console_nes,
             0xFF1E1614,
+            0xFFE5691A,
             "mednafen_pce_fast_libretro_android.so",
             Collections.singletonList("pce")
     ),
@@ -144,6 +158,7 @@ public enum ConsolePlatform {
             "Atari 2600",
             R.drawable.ic_console_games,
             0xFF1D1814,
+            0xFFB85418,
             "stella_libretro_android.so",
             Collections.singletonList("a26")
     );
@@ -153,6 +168,8 @@ public enum ConsolePlatform {
     public final String shortLabel;
     public final int iconRes;
     public final int backdropTint;
+    /** Signature console card glow color (distinct from near-black backdropTint). */
+    public final int glowColor;
     public final String retroArchCore;
     public final List<String> extensions;
 
@@ -162,6 +179,7 @@ public enum ConsolePlatform {
             String shortLabel,
             int iconRes,
             int backdropTint,
+            int glowColor,
             String retroArchCore,
             List<String> extensions
     ) {
@@ -170,6 +188,7 @@ public enum ConsolePlatform {
         this.shortLabel = shortLabel;
         this.iconRes = iconRes;
         this.backdropTint = backdropTint;
+        this.glowColor = glowColor;
         this.retroArchCore = retroArchCore;
         this.extensions = Collections.unmodifiableList(extensions);
     }

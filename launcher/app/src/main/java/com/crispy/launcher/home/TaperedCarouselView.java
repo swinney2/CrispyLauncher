@@ -6,6 +6,7 @@ import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Rect;
@@ -62,6 +63,19 @@ public final class TaperedCarouselView extends View {
     private final Rect artSrcRect = new Rect();
     private final RectF artDstRect = new RectF();
     private final Path clipPath = new Path();
+    private final Matrix shaderMatrix = new Matrix();
+    private final LinearGradient bottomScrimShader = new LinearGradient(
+            0f, 0f, 0f, 1f, 0x00000000, 0xD9000000, Shader.TileMode.CLAMP);
+    private final LinearGradient bannerFadeShader = new LinearGradient(
+            0f, 0f, 0f, 1f, 0x00000000, 0xFF000000, Shader.TileMode.CLAMP);
+    private final CrispyGlassSurface.GlassScratch glassScratch = new CrispyGlassSurface.GlassScratch();
+    private final int[] windowLoc = new int[2];
+
+    private GlassLightSource glassLightSource;
+    private boolean frostedEnabled = true;
+    private int surfaceOpacityPct = 65;
+
+    private final GlassLightSource.Listener glassListener = this::invalidate;
 
     private final int surfaceColor;
     private final int surfaceElevatedColor;
@@ -199,9 +213,28 @@ public final class TaperedCarouselView extends View {
 
     private float cardSurfaceAlphaMultiplier = 1f;
 
+    public void setGlassLightSource(GlassLightSource source) {
+        if (this.glassLightSource == source) return;
+        if (this.glassLightSource != null) {
+            this.glassLightSource.removeListener(glassListener);
+        }
+        this.glassLightSource = source;
+        if (source != null) {
+            source.addListener(glassListener);
+            this.frostedEnabled = source.isFrostedEnabled();
+            this.surfaceOpacityPct = source.getSurfaceOpacityPct();
+        }
+        invalidate();
+    }
+
+    public void setGlassSettings(boolean frostedEnabled, int surfaceOpacityPct) {
+        this.frostedEnabled = frostedEnabled;
+        this.surfaceOpacityPct = Math.max(0, Math.min(100, surfaceOpacityPct));
+        invalidate();
+    }
+
     /**
-     * Controls surface tint opacity for Phase 8 frosted glass (1.0f = matte opaque charcoal;
-     * lower values = translucent charcoal tint while keeping text, icons, focus, and artwork opaque).
+     * Legacy opacity multiplier helper (kept in sync with GlassLightSource when called).
      */
     public void setSurfaceOpacityFraction(float fraction) {
         this.cardSurfaceAlphaMultiplier = Math.max(0.15f, Math.min(1f, fraction));
@@ -228,8 +261,9 @@ public final class TaperedCarouselView extends View {
         float availW = Math.max(0f, width - getPaddingLeft() - getPaddingRight());
         float centerW = CarouselMath.computeCenterCardWidth(availW, cardGap, focusStrokeWidth * 2f);
         float centerH = Math.min(144f * dp, Math.max(108f * dp, centerW * CARD_ASPECT_HEIGHT_RATIO));
+        float shadowPadBottom = 14f * dp;
         float totalH = getPaddingTop() + getPaddingBottom()
-                + centerH + focusStrokeWidth * 2f + focusDotMarginTop + focusDotRadius * 2f + 8f * dp;
+                + centerH + focusStrokeWidth * 2f + focusDotMarginTop + focusDotRadius * 2f + shadowPadBottom;
         setMeasuredDimension(width, resolveSize((int) Math.ceil(totalH), heightSpec));
     }
 
@@ -241,6 +275,10 @@ public final class TaperedCarouselView extends View {
 
         float centerX = getPaddingLeft() + availW * 0.5f;
         boolean focused = hasFocus();
+        getLocationInWindow(windowLoc);
+
+        boolean effFrosted = glassLightSource != null ? glassLightSource.isFrostedEnabled() : frostedEnabled;
+        int effOpacity = glassLightSource != null ? glassLightSource.getSurfaceOpacityPct() : surfaceOpacityPct;
 
         if (items.isEmpty()) {
             if (!emptyMessage.isEmpty()) {
@@ -262,8 +300,10 @@ public final class TaperedCarouselView extends View {
 
             float visualPos = slot + slideOffset;
             float absDist = Math.abs(visualPos);
-            float alpha = CarouselMath.alphaForDistance(absDist);
-            if (alpha <= 0.01f) continue;
+            float glassFade = CarouselMath.glassFadeForDistance(absDist);
+            float contentFade = CarouselMath.contentFadeForDistance(absDist);
+            float artFade = CarouselMath.artworkFadeForDistance(absDist);
+            if (glassFade <= 0.01f && contentFade <= 0.01f && artFade <= 0.01f) continue;
 
             float scale = CarouselMath.scaleForDistance(absDist);
             float w = centerW * scale;
@@ -272,23 +312,51 @@ public final class TaperedCarouselView extends View {
             float r = cardRadius * scale;
 
             cardRect.set(cx - w * 0.5f, centerY - h * 0.5f, cx + w * 0.5f, centerY + h * 0.5f);
-
             boolean isCenterSlot = (slot == 0);
-            int bgColor = (isCenterSlot && focused) ? surfaceElevatedColor : surfaceColor;
-            cardFillPaint.setColor(bgColor);
-            cardFillPaint.setAlpha(Math.round(255f * alpha * cardSurfaceAlphaMultiplier));
-            canvas.drawRoundRect(cardRect, r, r, cardFillPaint);
-
+            boolean isFocusedCard = (isCenterSlot && focused);
             HomeItem item = items.get(itemIdx);
+
             if (item.artworkBitmap != null && !item.artworkBitmap.isRecycled()) {
-                drawArtworkCardContent(canvas, item, cardRect, r, scale, alpha);
-            } else if (item.kind == HomeItem.Kind.GAME) {
-                drawGeneratedGameCardContent(canvas, item, cardRect, r, scale, alpha);
+                // Sharp artwork cards get the same cached shadow with NO glass over the artwork.
+                CrispyGlassSurface.drawShadowOnly(canvas, cardRect, r, dp, artFade, false, glassScratch);
+                drawArtworkCardContent(canvas, item, cardRect, r, scale, artFade);
             } else {
-                drawCardContent(canvas, item, cardRect, scale, alpha);
+                // Compute exact icon center Y for console radial glow alignment.
+                float iconCenterY = computeIconCenterY(item, cardRect, scale);
+                int glowColor = item.kind == HomeItem.Kind.CONSOLE ? item.consoleGlowColor : 0;
+                float reqGlowAlpha = isCenterSlot ? 0.45f : 0.30f;
+
+                CrispyGlassSurface.drawGlassRect(
+                        canvas,
+                        cardRect,
+                        windowLoc[0] + cardRect.left,
+                        windowLoc[1] + cardRect.top,
+                        r,
+                        dp,
+                        false,
+                        glassLightSource,
+                        effFrosted,
+                        effOpacity,
+                        item.backdropTintColor,
+                        isFocusedCard,
+                        glowColor,
+                        reqGlowAlpha,
+                        cardRect.centerX(),
+                        iconCenterY,
+                        glassFade,
+                        false,
+                        focusStrokeWidth,
+                        glassScratch
+                );
+
+                if (item.kind == HomeItem.Kind.GAME) {
+                    drawGeneratedGameCardContent(canvas, item, cardRect, r, scale, contentFade);
+                } else {
+                    drawCardContent(canvas, item, cardRect, scale, contentFade);
+                }
             }
 
-            if (isCenterSlot && focused) {
+            if (isFocusedCard) {
                 focusStrokePaint.setAlpha(255);
                 canvas.drawRoundRect(cardRect, r, r, focusStrokePaint);
                 if (reorderMode) {
@@ -302,6 +370,17 @@ public final class TaperedCarouselView extends View {
             float dotY = centerY + centerH * 0.5f + focusStrokeWidth + focusDotMarginTop + focusDotRadius;
             canvas.drawCircle(centerX, dotY, focusDotRadius, focusDotPaint);
         }
+    }
+
+    private float computeIconCenterY(HomeItem item, RectF rect, float scale) {
+        if (item.kind != HomeItem.Kind.CONSOLE) return rect.centerY();
+        float iconSize = Math.min(baseIconSize * scale * 1.46f, rect.height() * 0.60f);
+        labelPaint.setTextSize(baseLabelSize * scale);
+        Paint.FontMetrics fm = labelPaint.getFontMetrics();
+        float labelHeight = fm.descent - fm.ascent;
+        float groupHeight = iconSize + labelHeight;
+        float groupTop = rect.centerY() - groupHeight * 0.5f;
+        return groupTop + iconSize * 0.5f;
     }
 
     private void drawArtworkCardContent(Canvas canvas, HomeItem item, RectF rect, float radius, float scale, float alpha) {
@@ -344,13 +423,13 @@ public final class TaperedCarouselView extends View {
             if (artBottom < rect.bottom - 1f) {
                 float fadeHeight = Math.max(8f * dp * scale, artDstRect.height() * 0.28f);
                 float fadeTop = Math.max(rect.top, artBottom - fadeHeight);
-                int baseRgb = cardFillPaint.getColor() & 0x00FFFFFF;
-                int fadeEndColor = (Math.round(0xFF * alpha) << 24) | baseRgb;
-                artScrimPaint.setShader(new LinearGradient(
-                        0f, fadeTop, 0f, artBottom,
-                        baseRgb, fadeEndColor,
-                        Shader.TileMode.CLAMP));
+                shaderMatrix.setScale(1f, Math.max(1f, artBottom - fadeTop));
+                shaderMatrix.postTranslate(0f, fadeTop);
+                bannerFadeShader.setLocalMatrix(shaderMatrix);
+                artScrimPaint.setShader(bannerFadeShader);
+                artScrimPaint.setAlpha(contentAlpha);
                 canvas.drawRect(rect.left, fadeTop, rect.right, artBottom + 1f, artScrimPaint);
+                artScrimPaint.setAlpha(255);
             }
         } else {
             // Landscape gameplay snap or 16:9 TV/movie poster: lush full-bleed edge-to-edge center-crop.
@@ -367,13 +446,15 @@ public final class TaperedCarouselView extends View {
             canvas.drawBitmap(bmp, artSrcRect, rect, artPaint);
         }
 
-        // Local bottom text scrim for guaranteed contrast over bright artwork.
+        // Local bottom text scrim for guaranteed contrast over bright artwork (cached shader, zero allocs).
         float scrimTop = rect.top + rect.height() * 0.48f;
-        artScrimPaint.setShader(new LinearGradient(
-                0f, scrimTop, 0f, rect.bottom,
-                0x00000000, (Math.round(0xD9 * alpha) << 24),
-                Shader.TileMode.CLAMP));
+        shaderMatrix.setScale(1f, Math.max(1f, rect.bottom - scrimTop));
+        shaderMatrix.postTranslate(0f, scrimTop);
+        bottomScrimShader.setLocalMatrix(shaderMatrix);
+        artScrimPaint.setShader(bottomScrimShader);
+        artScrimPaint.setAlpha(contentAlpha);
         canvas.drawRect(rect.left, scrimTop, rect.right, rect.bottom, artScrimPaint);
+        artScrimPaint.setAlpha(255);
 
         float padH = 12f * dp * scale;
         float bottomPad = 10f * dp * scale;
@@ -407,8 +488,8 @@ public final class TaperedCarouselView extends View {
     }
 
     /**
-     * Cohesive generated edge-to-edge card for ROM hacks or games while artwork is still scraping:
-     * deterministic subtle accent gradient + large low-opacity console watermark + bottom-left title.
+     * No-art game card drawn on top of the shared glass material:
+     * subtle low-opacity console watermark + bottom-left title in crisp white Inter.
      */
     private void drawGeneratedGameCardContent(Canvas canvas, HomeItem item, RectF rect, float radius, float scale, float alpha) {
         int contentAlpha = Math.round(255f * alpha);
@@ -416,19 +497,6 @@ public final class TaperedCarouselView extends View {
         clipPath.reset();
         clipPath.addRoundRect(rect, radius, radius, Path.Direction.CW);
         canvas.clipPath(clipPath);
-
-        int[] accentPalette = {
-                0xFF1D2B3A, 0xFF2B1F36, 0xFF1A2F2A, 0xFF33231D, 0xFF1E263D, 0xFF2E1E2B
-        };
-        int hash = item.title != null ? (item.title.hashCode() & Integer.MAX_VALUE) : 0;
-        int topColor = accentPalette[hash % accentPalette.length];
-        int botColor = 0xFF0E1014;
-        artScrimPaint.setShader(new LinearGradient(
-                rect.left, rect.top, rect.right, rect.bottom,
-                topColor, botColor, Shader.TileMode.CLAMP));
-        artScrimPaint.setAlpha(contentAlpha);
-        canvas.drawRect(rect, artScrimPaint);
-        artScrimPaint.setAlpha(255);
 
         if (item.icon != null) {
             float markSize = baseIconSize * 1.45f * scale;

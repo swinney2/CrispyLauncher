@@ -61,6 +61,8 @@ public final class CrispySettingsActivity extends Activity {
 
     private SettingsPrefsStore settingsStore;
     private AppPrefsStore appPrefs;
+    private final com.crispy.launcher.home.GlassLightSource glassLightSource =
+            new com.crispy.launcher.home.GlassLightSource();
 
     private LinearLayout leftNav;
     private LinearLayout rightContent;
@@ -92,6 +94,9 @@ public final class CrispySettingsActivity extends Activity {
 
         settingsStore = new SettingsPrefsStore(this);
         appPrefs = new AppPrefsStore(this);
+        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        glassLightSource.setScreenSize(dm.widthPixels, dm.heightPixels);
+        glassLightSource.updateSettings(settingsStore);
 
         buildRootUi();
         selectSection(Section.APPEARANCE, -1);
@@ -133,7 +138,7 @@ public final class CrispySettingsActivity extends Activity {
         ImageButton btnBack = new ImageButton(this);
         btnBack.setId(View.generateViewId());
         btnBack.setImageResource(R.drawable.ic_crispy_back);
-        btnBack.setBackgroundResource(R.drawable.crispy_header_button_bg);
+        CrispyGlassSurface.applyHeaderButton(btnBack, this, settingsStore, glassLightSource);
         btnBack.setContentDescription(getString(R.string.crispy_back));
         btnBack.setPadding(Math.round(9f * dp), Math.round(9f * dp), Math.round(9f * dp), Math.round(9f * dp));
         btnBack.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -162,14 +167,14 @@ public final class CrispySettingsActivity extends Activity {
 
         leftNav = new LinearLayout(this);
         leftNav.setOrientation(LinearLayout.VERTICAL);
-        CrispyGlassSurface.applyPanel(leftNav, this, settingsStore, 16f);
+        CrispyGlassSurface.applyPanel(leftNav, this, settingsStore, glassLightSource);
         int navPad = Math.round(14f * dp);
         leftNav.setPadding(navPad, navPad, navPad, navPad);
         body.addView(leftNav, new LinearLayout.LayoutParams(Math.round(250f * dp), ViewGroup.LayoutParams.MATCH_PARENT));
 
         LinearLayout rightPane = new LinearLayout(this);
         rightPane.setOrientation(LinearLayout.VERTICAL);
-        CrispyGlassSurface.applyPanel(rightPane, this, settingsStore, 16f);
+        CrispyGlassSurface.applyPanel(rightPane, this, settingsStore, glassLightSource);
         int rightPad = Math.round(24f * dp);
         rightPane.setPadding(rightPad, Math.round(20f * dp), rightPad, Math.round(20f * dp));
         LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
@@ -208,7 +213,7 @@ public final class CrispySettingsActivity extends Activity {
             row.setId(View.generateViewId());
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setBackgroundResource(R.drawable.crispy_filter_pill_bg);
+            CrispyGlassSurface.applyFilterPill(row, this, settingsStore, glassLightSource);
             row.setFocusable(true);
             row.setClickable(true);
             row.setPadding(Math.round(14f * dp), Math.round(12f * dp), Math.round(14f * dp), Math.round(12f * dp));
@@ -302,6 +307,7 @@ public final class CrispySettingsActivity extends Activity {
         boolean glassOn = settingsStore.isFrostedGlassEnabled();
         addToggleOrActionRow("Frosted glass", glassOn ? "On" : "Off", true, () -> {
             settingsStore.setFrostedGlassEnabled(!settingsStore.isFrostedGlassEnabled());
+            glassLightSource.updateSettings(settingsStore);
             selectSection(Section.APPEARANCE, 0);
         });
 
@@ -311,7 +317,10 @@ public final class CrispySettingsActivity extends Activity {
                 () -> settingsStore.isFrostedGlassEnabled()
                         ? settingsStore.getSurfaceOpacity() + "%"
                         : settingsStore.getSurfaceOpacity() + "% (Glass off)",
-                delta -> settingsStore.setSurfaceOpacity(settingsStore.getSurfaceOpacity() + delta * 5)
+                delta -> {
+                    settingsStore.setSurfaceOpacity(settingsStore.getSurfaceOpacity() + delta * 5);
+                    glassLightSource.updateSettings(settingsStore);
+                }
         );
 
         addAdjustableRow(
@@ -590,7 +599,7 @@ public final class CrispySettingsActivity extends Activity {
             row.setId(View.generateViewId());
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setBackgroundResource(R.drawable.crispy_menu_item_bg);
+            CrispyGlassSurface.applyMenuRow(row, CrispySettingsActivity.this, settingsStore, glassLightSource);
             row.setFocusable(enabled);
             row.setClickable(enabled);
             row.setPadding(Math.round(14f * dp), Math.round(12f * dp), Math.round(14f * dp), Math.round(12f * dp));
@@ -691,7 +700,7 @@ public final class CrispySettingsActivity extends Activity {
         row.setId(View.generateViewId());
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setBackgroundResource(R.drawable.crispy_menu_item_bg);
+        CrispyGlassSurface.applyMenuRow(row, this, settingsStore, glassLightSource);
         row.setFocusable(enabled);
         row.setClickable(enabled);
         row.setPadding(Math.round(14f * dp), Math.round(12f * dp), Math.round(14f * dp), Math.round(12f * dp));
@@ -735,7 +744,7 @@ public final class CrispySettingsActivity extends Activity {
         btn.setText(text);
         btn.setTextAppearance(R.style.TextAppearance_Crispy_CardLabel);
         btn.setGravity(Gravity.CENTER);
-        btn.setBackgroundResource(R.drawable.crispy_button_bg);
+        CrispyGlassSurface.applyButton(btn, this, settingsStore, glassLightSource);
         btn.setPadding(Math.round(12f * dp), Math.round(6f * dp), Math.round(12f * dp), Math.round(6f * dp));
         btn.setFocusable(enabled);
         btn.setClickable(enabled);

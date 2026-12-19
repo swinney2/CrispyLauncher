@@ -35,6 +35,11 @@ public final class GameContextMenuOverlay {
     private final FrameLayout overlayHost;
     private final ViewGroup backgroundContent;
     private final Callback callback;
+    private GlassLightSource glassLightSource;
+
+    public void setGlassLightSource(GlassLightSource source) {
+        this.glassLightSource = source;
+    }
     private final float dp;
 
     private boolean showing = false;
@@ -74,7 +79,7 @@ public final class GameContextMenuOverlay {
 
         LinearLayout panel = new LinearLayout(activity);
         panel.setOrientation(LinearLayout.VERTICAL);
-        CrispyGlassSurface.applyPanel(panel, activity, new com.crispy.launcher.settings.SettingsPrefsStore(activity), 16f);
+        CrispyGlassSurface.applyPanel(panel, activity, new com.crispy.launcher.settings.SettingsPrefsStore(activity), glassLightSource);
         int pad = Math.round(16f * dp);
         panel.setPadding(pad, pad, pad, Math.round(12f * dp));
         FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(
@@ -179,7 +184,7 @@ public final class GameContextMenuOverlay {
         row.setId(View.generateViewId());
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setBackgroundResource(R.drawable.crispy_menu_item_bg);
+        CrispyGlassSurface.applyMenuRow(row, activity, new com.crispy.launcher.settings.SettingsPrefsStore(activity), glassLightSource);
         row.setFocusable(true);
         row.setClickable(true);
         row.setPadding(Math.round(12f * dp), 0, Math.round(12f * dp), 0);

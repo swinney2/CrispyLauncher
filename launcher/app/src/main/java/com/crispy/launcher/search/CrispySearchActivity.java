@@ -48,6 +48,9 @@ public final class CrispySearchActivity extends Activity {
     private LinearLayout resultsList;
     private TextView resultsHeading;
     private float dp;
+    private com.crispy.launcher.settings.SettingsPrefsStore glassSettings;
+    private final com.crispy.launcher.home.GlassLightSource glassLight =
+            new com.crispy.launcher.home.GlassLightSource();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -86,10 +89,13 @@ public final class CrispySearchActivity extends Activity {
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
 
+        glassSettings = new com.crispy.launcher.settings.SettingsPrefsStore(this);
+        glassLight.updateSettings(glassSettings);
+
         ImageButton btnBack = new ImageButton(this);
         btnBack.setId(View.generateViewId());
         btnBack.setImageResource(R.drawable.ic_crispy_back);
-        btnBack.setBackgroundResource(R.drawable.crispy_header_button_bg);
+        CrispyGlassSurface.applyHeaderButton(btnBack, this, glassSettings, glassLight);
         btnBack.setContentDescription(getString(R.string.crispy_back));
         btnBack.setPadding(Math.round(9f * dp), Math.round(9f * dp), Math.round(9f * dp), Math.round(9f * dp));
         btnBack.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -110,7 +116,7 @@ public final class CrispySearchActivity extends Activity {
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        CrispyGlassSurface.applyPanel(bar, this, new com.crispy.launcher.settings.SettingsPrefsStore(this), 14f);
+        CrispyGlassSurface.applyCardFrame(bar, this, glassSettings, glassLight);
         bar.setPadding(Math.round(16f * dp), Math.round(6f * dp), Math.round(16f * dp), Math.round(6f * dp));
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, Math.round(52f * dp));
@@ -141,7 +147,7 @@ public final class CrispySearchActivity extends Activity {
         // Results panel
         LinearLayout resultsPanel = new LinearLayout(this);
         resultsPanel.setOrientation(LinearLayout.VERTICAL);
-        CrispyGlassSurface.applyPanel(resultsPanel, this, new com.crispy.launcher.settings.SettingsPrefsStore(this), 16f);
+        CrispyGlassSurface.applyPanel(resultsPanel, this, glassSettings, glassLight);
         int rPad = Math.round(18f * dp);
         resultsPanel.setPadding(rPad, rPad, rPad, rPad);
         LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
@@ -229,7 +235,7 @@ public final class CrispySearchActivity extends Activity {
         row.setId(View.generateViewId());
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setBackgroundResource(R.drawable.crispy_menu_item_bg);
+        CrispyGlassSurface.applyMenuRow(row, this, glassSettings, glassLight);
         row.setFocusable(true);
         row.setClickable(true);
         row.setPadding(Math.round(14f * dp), Math.round(10f * dp), Math.round(14f * dp), Math.round(10f * dp));

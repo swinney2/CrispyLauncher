@@ -39,6 +39,11 @@ public final class WifiQuickPanelOverlay {
     private final ViewGroup backgroundContent;
     private final Callback callback;
     private final float dp;
+    private GlassLightSource glassLightSource;
+
+    public void setGlassLightSource(GlassLightSource source) {
+        this.glassLightSource = source;
+    }
 
     private boolean showing = false;
 
@@ -72,7 +77,7 @@ public final class WifiQuickPanelOverlay {
 
         LinearLayout panel = new LinearLayout(activity);
         panel.setOrientation(LinearLayout.VERTICAL);
-        CrispyGlassSurface.applyPanel(panel, activity, new com.crispy.launcher.settings.SettingsPrefsStore(activity), 16f);
+        CrispyGlassSurface.applyPanel(panel, activity, new com.crispy.launcher.settings.SettingsPrefsStore(activity), glassLightSource);
         int pad = Math.round(18f * dp);
         panel.setPadding(pad, pad, pad, Math.round(16f * dp));
 
@@ -125,7 +130,7 @@ public final class WifiQuickPanelOverlay {
         settingsBtn.setId(View.generateViewId());
         settingsBtn.setOrientation(LinearLayout.HORIZONTAL);
         settingsBtn.setGravity(Gravity.CENTER_VERTICAL);
-        settingsBtn.setBackgroundResource(R.drawable.crispy_menu_item_bg);
+        CrispyGlassSurface.applyMenuRow(settingsBtn, activity, new com.crispy.launcher.settings.SettingsPrefsStore(activity), glassLightSource);
         settingsBtn.setFocusable(true);
         settingsBtn.setClickable(true);
         settingsBtn.setPadding(Math.round(12f * dp), 0, Math.round(12f * dp), 0);

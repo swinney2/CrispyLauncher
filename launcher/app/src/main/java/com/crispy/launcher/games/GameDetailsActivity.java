@@ -41,6 +41,8 @@ public final class GameDetailsActivity extends Activity {
     private ImageView artPhoto;
     private ImageView artView;
     private SettingsPrefsStore settingsStore;
+    private final com.crispy.launcher.home.GlassLightSource glassLightSource =
+            new com.crispy.launcher.home.GlassLightSource();
     private String activeBackdropKey;
 
     @Override
@@ -64,10 +66,22 @@ public final class GameDetailsActivity extends Activity {
         View artFrame = findViewById(R.id.crispy_details_art_frame);
         artPhoto = findViewById(R.id.crispy_details_art_photo);
         settingsStore = new SettingsPrefsStore(this);
+        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        glassLightSource.setScreenSize(dm.widthPixels, dm.heightPixels);
+        glassLightSource.setFallbackColor(game.platform.glowColor);
+        glassLightSource.updateSettings(settingsStore);
         backdropOverlayView.configure(
                 BackdropOverlayView.Profile.DETAILS,
                 BackdropParams.fromSettings(settingsStore, game.platform.backdropTint, 0f));
-        CrispyGlassSurface.applyPanel(artFrame, this, settingsStore, 16f);
+        CrispyGlassSurface.applyCardFrame(artFrame, this, settingsStore, glassLightSource);
+        final float cardRadiusPx = getResources().getDimension(R.dimen.crispy_radius_card);
+        artPhoto.setClipToOutline(true);
+        artPhoto.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override
+            public void getOutline(View view, android.graphics.Outline outline) {
+                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), cardRadiusPx);
+            }
+        });
 
         ImageButton btnBack = findViewById(R.id.crispy_details_back);
         TextView platformView = findViewById(R.id.crispy_details_platform);
@@ -76,6 +90,9 @@ public final class GameDetailsActivity extends Activity {
         lastPlayedView = findViewById(R.id.crispy_details_last_played);
         View btnStart = findViewById(R.id.crispy_details_start);
         View btnFav = findViewById(R.id.crispy_details_favorite);
+        CrispyGlassSurface.applyHeaderButton(btnBack, this, settingsStore, glassLightSource);
+        CrispyGlassSurface.applyButton(btnStart, this, settingsStore, glassLightSource);
+        CrispyGlassSurface.applyButton(btnFav, this, settingsStore, glassLightSource);
         favIcon = findViewById(R.id.crispy_details_favorite_icon);
         favLabel = findViewById(R.id.crispy_details_favorite_label);
 
@@ -136,6 +153,7 @@ public final class GameDetailsActivity extends Activity {
         GameCatalog.observe(catalogRefresh);
         bindMetadata();
         if (game != null) {
+            glassLightSource.updateSettings(settingsStore);
             GameEntry updated = findGame(game.id);
             if (updated != null) game = updated;
             refreshState();
@@ -194,6 +212,8 @@ public final class GameDetailsActivity extends Activity {
                 if (!expectedRenderKey.equals(activeBackdropKey) || !expectedRenderKey.equals(k)) return;
                 backdropImage.setImageBitmap(blurred);
                 backdropImage.animate().alpha(1f).setDuration(260L).start();
+                android.graphics.Bitmap light = BackdropBlurRenderer.getCachedGlassLight(k);
+                glassLightSource.setBackdropLight(null, light, 1f);
             });
         });
     }

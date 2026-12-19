@@ -44,6 +44,11 @@ public final class RomScanOverlay {
     private final ViewGroup mainContent;
     private final GameLibraryStore gameStore;
     private final Callback callback;
+    private GlassLightSource glassLightSource;
+
+    public void setGlassLightSource(GlassLightSource source) {
+        this.glassLightSource = source;
+    }
     private final float dp;
 
     private boolean showing = false;
@@ -91,7 +96,7 @@ public final class RomScanOverlay {
         LinearLayout panel = new LinearLayout(activity);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setGravity(Gravity.CENTER_HORIZONTAL);
-        CrispyGlassSurface.applyPanel(panel, activity, new SettingsPrefsStore(activity), 16f);
+        CrispyGlassSurface.applyPanel(panel, activity, new SettingsPrefsStore(activity), glassLightSource);
         int pad = Math.round(22f * dp);
         panel.setPadding(pad, pad, pad, pad);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
@@ -143,7 +148,7 @@ public final class RomScanOverlay {
         actionBtn.setId(View.generateViewId());
         actionBtn.setText(R.string.crispy_cancel_scan);
         actionBtn.setTextAppearance(R.style.TextAppearance_Crispy_Body);
-        actionBtn.setBackgroundResource(R.drawable.crispy_button_bg);
+        CrispyGlassSurface.applyButton(actionBtn, activity, new SettingsPrefsStore(activity), glassLightSource);
         actionBtn.setGravity(Gravity.CENTER);
         actionBtn.setPadding(Math.round(24f * dp), Math.round(10f * dp), Math.round(24f * dp), Math.round(10f * dp));
         actionBtn.setFocusable(true);

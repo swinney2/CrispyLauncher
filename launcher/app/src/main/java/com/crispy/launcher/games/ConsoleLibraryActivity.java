@@ -29,6 +29,7 @@ import com.crispy.launcher.home.CrispyGlassSurface;
 import com.crispy.launcher.home.CrossfadeBackdropHelper;
 import com.crispy.launcher.home.GameArtworkPickerOverlay;
 import com.crispy.launcher.home.GameContextMenuOverlay;
+import com.crispy.launcher.home.GlassLightSource;
 import com.crispy.launcher.home.HomeItem;
 import com.crispy.launcher.home.TaperedCarouselView;
 import com.crispy.launcher.media.ArtPreloader;
@@ -69,6 +70,7 @@ public final class ConsoleLibraryActivity extends Activity {
     private AppPrefsStore appPrefs;
     private SettingsPrefsStore settingsStore;
     private CrossfadeBackdropHelper backdropHelper;
+    private final GlassLightSource glassLightSource = new GlassLightSource();
 
     private View backdropView;
     private BackdropOverlayView backdropOverlayView;
@@ -132,6 +134,11 @@ public final class ConsoleLibraryActivity extends Activity {
         backdropHelper = new CrossfadeBackdropHelper(
                 findViewById(R.id.crispy_lib_backdrop_back),
                 findViewById(R.id.crispy_lib_backdrop_front));
+        backdropHelper.setGlassLightSource(glassLightSource);
+        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        glassLightSource.setScreenSize(dm.widthPixels, dm.heightPixels);
+        glassLightSource.setFallbackColor(platform.glowColor);
+        glassLightSource.updateSettings(settingsStore);
         backdropOverlayView.configure(
                 BackdropOverlayView.Profile.LIBRARY,
                 BackdropParams.fromSettings(settingsStore, platform.backdropTint, 0f));
@@ -163,10 +170,14 @@ public final class ConsoleLibraryActivity extends Activity {
         overlayHost = findViewById(R.id.crispy_lib_overlay);
 
         backdropView.setBackgroundColor(platform.backdropTint);
-        float surfaceFraction = settingsStore.isFrostedGlassEnabled()
-                ? (0.25f + 0.75f * (settingsStore.getSurfaceOpacity() / 100f))
-                : 1f;
-        carousel.setSurfaceOpacityFraction(surfaceFraction);
+        carousel.setGlassLightSource(glassLightSource);
+        CrispyGlassSurface.applyHeaderButton(btnBack, this, settingsStore, glassLightSource);
+        CrispyGlassSurface.applyFilterPill(filterAll, this, settingsStore, glassLightSource);
+        CrispyGlassSurface.applyFilterPill(filterFavorites, this, settingsStore, glassLightSource);
+        CrispyGlassSurface.applyFilterPill(filterRecent, this, settingsStore, glassLightSource);
+        CrispyGlassSurface.applyFilterPill(toggleHacks, this, settingsStore, glassLightSource);
+        CrispyGlassSurface.applyButton(btnAddFolderTop, this, settingsStore, glassLightSource);
+        CrispyGlassSurface.applyButton(btnEmptyAddFolder, this, settingsStore, glassLightSource);
         consoleIcon.setImageResource(platform.iconRes);
         consoleName.setText(platform.displayName);
 
@@ -224,6 +235,8 @@ public final class ConsoleLibraryActivity extends Activity {
             }
         });
 
+        gameContextMenu.setGlassLightSource(glassLightSource);
+        artworkPicker.setGlassLightSource(glassLightSource);
         wireHeaderControls();
         wireCarousel();
         refreshLibrary(true);
@@ -248,6 +261,7 @@ public final class ConsoleLibraryActivity extends Activity {
     protected void onResume() {
         super.onResume();
         GameCatalog.observe(catalogRefresh);
+        glassLightSource.updateSettings(settingsStore);
         if (backdropOverlayView != null) {
             backdropOverlayView.configure(
                     BackdropOverlayView.Profile.LIBRARY,
@@ -887,7 +901,7 @@ public final class ConsoleLibraryActivity extends Activity {
             row.setId(View.generateViewId());
             row.setText(dir.getAbsolutePath().replace("/storage/emulated/0", "Internal storage"));
             row.setTextAppearance(R.style.TextAppearance_Crispy_Body);
-            row.setBackgroundResource(R.drawable.crispy_menu_item_bg);
+            CrispyGlassSurface.applyMenuRow(row, this, settingsStore, glassLightSource);
             row.setPadding(Math.round(14f * dp), Math.round(10f * dp), Math.round(14f * dp), Math.round(10f * dp));
             row.setFocusable(true);
             row.setOnClickListener(v -> startDirectoryScan(dir));
@@ -900,7 +914,7 @@ public final class ConsoleLibraryActivity extends Activity {
         cancelRow.setId(View.generateViewId());
         cancelRow.setText(R.string.crispy_cancel);
         cancelRow.setTextAppearance(R.style.TextAppearance_Crispy_HeroSubtitle);
-        cancelRow.setBackgroundResource(R.drawable.crispy_menu_item_bg);
+        CrispyGlassSurface.applyMenuRow(cancelRow, this, settingsStore, glassLightSource);
         cancelRow.setPadding(Math.round(14f * dp), Math.round(10f * dp), Math.round(14f * dp), Math.round(10f * dp));
         cancelRow.setFocusable(true);
         cancelRow.setOnClickListener(v -> dismissOverlay());
@@ -1006,7 +1020,7 @@ public final class ConsoleLibraryActivity extends Activity {
         actionBtn.setId(View.generateViewId());
         actionBtn.setText(R.string.crispy_cancel_scan);
         actionBtn.setTextAppearance(R.style.TextAppearance_Crispy_Body);
-        actionBtn.setBackgroundResource(R.drawable.crispy_button_bg);
+        CrispyGlassSurface.applyButton(actionBtn, this, settingsStore, glassLightSource);
         actionBtn.setGravity(Gravity.CENTER);
         actionBtn.setPadding(Math.round(24f * dp), Math.round(10f * dp), Math.round(24f * dp), Math.round(10f * dp));
         actionBtn.setFocusable(true);
@@ -1075,7 +1089,7 @@ public final class ConsoleLibraryActivity extends Activity {
     private LinearLayout buildModalPanel(int widthDp) {
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
-        CrispyGlassSurface.applyPanel(panel, this, settingsStore, 16f);
+        CrispyGlassSurface.applyPanel(panel, this, settingsStore, glassLightSource);
         int pad = Math.round(22f * dp);
         panel.setPadding(pad, pad, pad, pad);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(

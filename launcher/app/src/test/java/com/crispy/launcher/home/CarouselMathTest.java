@@ -20,6 +20,25 @@ public class CarouselMathTest {
         assertEquals(CarouselMath.ALPHA_FAR, CarouselMath.alphaForDistance(2f), 0.0001f);
         assertTrue(CarouselMath.ALPHA_CENTER > CarouselMath.ALPHA_NEAR);
         assertTrue(CarouselMath.ALPHA_NEAR > CarouselMath.ALPHA_FAR);
+
+        // Split fade curves: glass/glow (1.00 / 0.65 / 0.35), content & artwork (1.00 / 0.80 / 0.55)
+        assertEquals(1.00f, CarouselMath.glassFadeForDistance(0f), 0.0001f);
+        assertEquals(0.65f, CarouselMath.glassFadeForDistance(1f), 0.0001f);
+        assertEquals(0.35f, CarouselMath.glassFadeForDistance(2f), 0.0001f);
+        assertEquals(0.00f, CarouselMath.glassFadeForDistance(3f), 0.0001f);
+        assertEquals(0.825f, CarouselMath.glassFadeForDistance(0.5f), 0.001f);
+        assertEquals(0.50f, CarouselMath.glassFadeForDistance(1.5f), 0.001f);
+
+        assertEquals(1.00f, CarouselMath.contentFadeForDistance(0f), 0.0001f);
+        assertEquals(0.80f, CarouselMath.contentFadeForDistance(1f), 0.0001f);
+        assertEquals(0.55f, CarouselMath.contentFadeForDistance(2f), 0.0001f);
+        assertEquals(0.00f, CarouselMath.contentFadeForDistance(3f), 0.0001f);
+        assertEquals(0.90f, CarouselMath.contentFadeForDistance(0.5f), 0.001f);
+
+        assertEquals(1.00f, CarouselMath.artworkFadeForDistance(0f), 0.0001f);
+        assertEquals(0.80f, CarouselMath.artworkFadeForDistance(1f), 0.0001f);
+        assertEquals(0.55f, CarouselMath.artworkFadeForDistance(2f), 0.0001f);
+        assertEquals(0.675f, CarouselMath.artworkFadeForDistance(1.5f), 0.001f);
     }
 
     @Test
