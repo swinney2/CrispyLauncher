@@ -66,6 +66,7 @@ public final class TaperedCarouselView extends View {
             new int[]{0xFFFFFFFF, 0x8CFFFFFF, 0x00FFFFFF}, new float[]{0f, 0.42f, 1f},
             Shader.TileMode.CLAMP);
     private final IdentityHashMap<HomeItem, ColorFilter> railColors = new IdentityHashMap<>();
+    private final IdentityHashMap<HomeItem, ColorFilter> railMarkColors = new IdentityHashMap<>();
     private boolean oneLightRail;
     private final Paint artScrimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint progressTrackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -302,6 +303,7 @@ public final class TaperedCarouselView extends View {
     private void refreshRailColors() {
         if (!oneLightRail) return;
         railColors.clear();
+        railMarkColors.clear();
         for (int slot : OUTSIDE_IN_SLOTS) {
             int index = CarouselMath.resolveSlotIndex(selectedIndex, slot, items.size());
             if (index < 0) continue;
@@ -325,6 +327,9 @@ public final class TaperedCarouselView extends View {
             int color = tint == 0 ? 0xFFE8EEF7 : Color.rgb(
                     Color.red(tint) * 255 / peak, Color.green(tint) * 255 / peak, Color.blue(tint) * 255 / peak);
             railColors.put(item, new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
+            int paleMark = Color.rgb((Color.red(color) + 255) / 2,
+                    (Color.green(color) + 255) / 2, (Color.blue(color) + 255) / 2);
+            railMarkColors.put(item, new PorterDuffColorFilter(paleMark, PorterDuff.Mode.SRC_IN));
         }
     }
 
@@ -500,7 +505,7 @@ public final class TaperedCarouselView extends View {
                     item.icon.setBounds(iconBounds);
                     item.icon.setAlpha(Math.round(255f * alpha));
                     ColorFilter previous = item.icon.getColorFilter();
-                    item.icon.setColorFilter(railColors.get(item));
+                    item.icon.setColorFilter(railMarkColors.get(item));
                     item.icon.draw(canvas);
                     item.icon.setColorFilter(previous);
                 }
@@ -576,7 +581,7 @@ public final class TaperedCarouselView extends View {
             canvas.drawBitmap(bmp, artSrcRect, rect, artPaint);
         }
 
-        if (!showLabel && item.progressFraction < 0f) {
+        if (!showLabel) {
             canvas.restore();
             return;
         }
@@ -611,15 +616,13 @@ public final class TaperedCarouselView extends View {
             textBottom = barTop - 6f * dp * scale;
         }
 
-        if (showLabel) {
-            labelPaint.setTextSize(baseLabelSize * scale);
-            labelPaint.setAlpha(contentAlpha);
-            labelPaint.setTextAlign(Paint.Align.LEFT);
-            float maxW = Math.max(0f, rect.width() - padH * 2f);
-            CharSequence ellipsized = TextUtils.ellipsize(item.title, labelPaint, maxW, TextUtils.TruncateAt.END);
-            canvas.drawText(ellipsized, 0, ellipsized.length(), rect.left + padH, textBottom - labelPaint.descent(), labelPaint);
-            labelPaint.setTextAlign(Paint.Align.CENTER);
-        }
+        labelPaint.setTextSize(baseLabelSize * scale);
+        labelPaint.setAlpha(contentAlpha);
+        labelPaint.setTextAlign(Paint.Align.LEFT);
+        float maxW = Math.max(0f, rect.width() - padH * 2f);
+        CharSequence ellipsized = TextUtils.ellipsize(item.title, labelPaint, maxW, TextUtils.TruncateAt.END);
+        canvas.drawText(ellipsized, 0, ellipsized.length(), rect.left + padH, textBottom - labelPaint.descent(), labelPaint);
+        labelPaint.setTextAlign(Paint.Align.CENTER);
 
         canvas.restore();
     }

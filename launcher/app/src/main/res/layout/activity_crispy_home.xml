@@ -188,6 +188,17 @@
                 android:maxLines="1"
                 android:textAppearance="@style/TextAppearance.Crispy.HeroSubtitle" />
         </LinearLayout>
+        <ProgressBar
+            android:id="@+id/crispy_hero_progress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="106dp"
+            android:layout_height="4dp"
+            android:layout_alignParentTop="true"
+            android:layout_centerHorizontal="true"
+            android:indeterminate="false"
+            android:progressBackgroundTint="#40FFFFFF"
+            android:progressTint="#FFFFFF"
+            android:visibility="invisible" />
     </RelativeLayout>
 
     <!-- Focus-trapped modal overlay host (App Context Menu, Game Context Menu, etc.) -->

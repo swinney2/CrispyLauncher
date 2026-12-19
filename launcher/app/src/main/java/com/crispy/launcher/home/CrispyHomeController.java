@@ -14,6 +14,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
+import android.widget.ProgressBar;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -83,6 +84,7 @@ public final class CrispyHomeController {
     private final ImageButton btnSettings;
     private final TextView heroTitle;
     private final TextView heroSubtitle;
+    private final ProgressBar heroProgress;
     private final LinearLayout rowSwitcher;
     private final TaperedCarouselView carousel;
     private static final String ACTION_SCAN_GAMES = "action:scan_games";
@@ -142,6 +144,13 @@ public final class CrispyHomeController {
         btnSettings = activity.findViewById(R.id.crispy_btn_settings);
         heroTitle = activity.findViewById(R.id.crispy_hero_title);
         heroSubtitle = activity.findViewById(R.id.crispy_hero_subtitle);
+        heroProgress = activity.findViewById(R.id.crispy_hero_progress);
+        heroProgress.setMax(1000);
+        heroProgress.addOnLayoutChangeListener((view, left, top, right, bottom,
+                oldLeft, oldTop, oldRight, oldBottom) -> {
+            float targetCenter = mainContent.getWidth() * 0.262f;
+            view.setTranslationY(targetCenter - (top + bottom) * 0.5f);
+        });
         rowSwitcher = activity.findViewById(R.id.crispy_row_switcher);
         mainContent.addOnLayoutChangeListener((view, left, top, right, bottom,
                 oldLeft, oldTop, oldRight, oldBottom) -> {
@@ -1062,6 +1071,9 @@ public final class CrispyHomeController {
     }
 
     private void updateHeroAndBackdrop(HomeItem item, boolean immediateBackdrop) {
+        boolean hasProgress = item != null && item.kind == HomeItem.Kind.MEDIA && item.progressFraction >= 0f;
+        heroProgress.setVisibility(hasProgress ? View.VISIBLE : View.INVISIBLE);
+        if (hasProgress) heroProgress.setProgress(Math.round(item.progressFraction * heroProgress.getMax()));
         if (item == null) {
             setHeroTextAnimated(activeRow.label, activeRow.emptyHint);
             showPlainBackdrop(defaultBackdropColor, immediateBackdrop);
