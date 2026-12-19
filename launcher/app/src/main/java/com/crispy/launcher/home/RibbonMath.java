@@ -6,10 +6,11 @@ public final class RibbonMath {
     public static final int MAX_TILES = 16;
     public static final int SLOTS = 5;
     /** CarouselMath stops growing after slot 3; the ribbon needs one more slot past the screen edge. */
-    public static final float SCALE_SLOT_4 = 0.56f;
-    public static final float ROW_Y = 0.77f;
+    public static final float SCALE_SLOT_4 = 0.46f;
+    public static final float ROW_Y = 0.80f;
     public static final int SCAN_TILE_COLOR = 0xFF7E8CA3;
-    public static final float SWAY_PER_SECOND = 0.38f;
+    /** Same value as DR in ribbon.frag. At 0 the wave holds its shape. */
+    public static final float SWAY_PER_SECOND = 0f;
 
     private static final float LIGHT_FOLLOW_SECONDS = 0.035f;
     private static final float CLOCK_WRAP = 628.3185307f;

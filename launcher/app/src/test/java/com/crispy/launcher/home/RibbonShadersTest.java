@@ -42,7 +42,7 @@ public class RibbonShadersTest {
         int top = RibbonMath.iconBandTop(w, h);
         int bottom = RibbonMath.iconBandBottom(w, h);
         for (float k : RibbonMath.slotScales()) {
-            float center = h * 0.77f - 0.816f * k * w / 100f;
+            float center = h * RibbonMath.ROW_Y - 0.816f * k * w / 100f;
             float half = 10.668f * 1.2f * 0.5f * k * w / 100f;
             assertTrue(center - half > top);
             assertTrue(center + half < bottom);

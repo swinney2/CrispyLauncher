@@ -1,0 +1,71 @@
+CrispyLauncher one-light settings
+Changed: Rows > Height, Rows > Color, Rows > Light on the selection, Rows > Width of that light, Rows > Light toward the sides, Rows > Blending between colors, Rows > Wave, Rows > Drift, Rows > Beam from above, Rows > Position on the screen, Tabs and header > Height, Tabs and header > Brightness, Tabs and header > Light on the selection, Tabs and header > Width of that light, Tabs and header > Light toward the sides, Tabs and header > Row behind, Menus > Behind the menu, Menus > Height, Menus > Light on the selection, Menus > Width of that light, Details > Height, Details > Brightness, Details > Light on the selection, Details > Width of that light, Details > Light toward the sides, Icons > Glow, Icons > Brightness of side icons, Icons > Next to it, Icons > Outer icons, Art > Melt, selected, Art > Wavy edges, Art > Color spilling out, Art > How far it spills, Text > Title size, Text > Line under the title, Text > Selected word size, Fonts > Titles, Fonts > Tabs and menus, Fonts > Small text and numbers, Motion > Light moving to a new place, Motion > Text fading
+
+== res/raw/ribbon.frag
+const float H=.11,SO=1.,BR=.47,CO=1.05,SP=.77,SI=.37,WA=.25,DR=0.,AU=.75,BM=.23,IC=.52;
+const float SG=.53;
+(a new DR also goes in RibbonMath.SWAY_PER_SECOND)
+
+== RibbonMath.java
+ROW_Y = 0.8f
+
+== CarouselMath.java
+SCALE_CENTER = 1f
+SCALE_NEAR = 0.8f
+SCALE_FAR = 0.61f
+
+== one light, not in the launcher yet
+// Rows
+ROW_SPOT_WIDTH = 0.11
+// Tabs and header
+SMALL_HEIGHT = 0.06
+SMALL_BRIGHTNESS = 0.39
+SMALL_SPOT = 1.26
+SMALL_SPOT_WIDTH = 0.085
+SMALL_SIDES = 0.19
+ROW_WHEN_LEFT = 0.49
+// Menus
+MENU_PANEL = true
+MENU_HEIGHT = 0.07
+MENU_BRIGHTNESS = 0.5
+MENU_SPOT = 0.28
+MENU_SPOT_WIDTH = 0.07
+MENU_SIDES = 0.25
+MENU_REACH = 0.4
+MENU_ITEM_SIZE = 1.75
+// Details
+ACTION_HEIGHT = 0.105
+ACTION_BRIGHTNESS = 0.38
+ACTION_SPOT = 1.15
+ACTION_SPOT_WIDTH = 0.13
+ACTION_SIDES = 0.35
+DETAILS_ART_SIZE = 2.02
+// Icons
+FILLED_ICON_SIZE = 0.74
+TILE_SPACING = 1
+// Art
+CARD_SIZE = 1
+CARD_MELT = 0.06
+CARD_MELT_SIDES = 0.34
+CARD_RIPPLE = 0.57
+CARD_BLEED = 0.27
+CARD_BLEED_REACH = 0.28
+CARD_SIDE_LIGHT = 0.62
+// Text
+TITLE_SIZE = 4.7
+SUBTITLE_ALPHA = 0.6
+QUIET_ALPHA = 0.6
+FOCUS_TEXT_SCALE = 1.2
+// Fonts
+TITLE_FONT = Cal Sans
+MENU_FONT = Asap
+BODY_FONT = Asap
+// Motion
+SLIDE_MS = 700
+LIGHT_TRAVEL_MS = 630
+LIGHT_TRAIL_MS = 90
+TEXT_FADE_MS = 450
+DRIFT_SPEED = 1
+
+== sliders
+{"H":11,"SO":100,"BR":47,"CO":105,"SP":77,"SW":11,"SI":37,"SG":53,"WA":25,"DR":0,"BM":23,"Y":80,"sH":6,"sBR":39,"sSP":126,"sSW":8.5,"sSI":19,"dim":49,"menu":1,"mH":7,"mBR":50,"mSP":28,"mSW":7,"mSI":25,"mR":40,"mK":175,"aH":10.5,"aBR":38,"aSP":115,"aSW":13,"aSI":35,"dK":202,"AU":75,"IC":52,"K0":100,"K1":80,"K2":61,"FI":74,"GA":100,"cK":100,"ME":6,"MS":34,"RI":57,"BD":27,"RE":28,"cI":62,"tT":47,"tS":60,"tQ":60,"tB":120,"fT":"Cal Sans","fM":"Asap","fB":"Asap","ms":700,"mt":630,"mr":90,"mf":450,"mw":100}

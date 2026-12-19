@@ -11,9 +11,9 @@ public final class CarouselMath {
 
     /** Symmetrical scale factors by distance from center (0, 1, 2, 3+). */
     public static final float SCALE_CENTER = 1.00f;
-    public static final float SCALE_NEAR = 0.86f;
-    public static final float SCALE_FAR = 0.74f;
-    public static final float SCALE_OUT = 0.64f;
+    public static final float SCALE_NEAR = 0.80f;
+    public static final float SCALE_FAR = 0.61f;
+    public static final float SCALE_OUT = 0.53f;
 
     /** Split fade curves by distance from center (center, next, outer, offscreen). */
     public static final float GLASS_FADE_CENTER = 1.00f;

@@ -9,7 +9,7 @@ uniform float uWrap;      // 1 when the row loops (count >= 5), else 0
 uniform float uPos;       // centered tile index, fractional while sliding. Icons use this
 uniform float uLight;     // same, but trailing slightly behind. The light uses this
 uniform float uTime;      // seconds, wrapped at 628.3185307 (200 * pi)
-uniform float uSway;      // sum of dt * 0.38, wrapped at 628.3185307
+uniform float uSway;      // sum of dt * RibbonMath.SWAY_PER_SECOND, wrapped at 628.3185307
 uniform float uRowY;      // icon row center, 0 = top, 1 = bottom
 uniform float uX[5];      // center offset of slots 0..4, in % of view width
 uniform float uK[5];      // scale of slots 0..4
@@ -17,8 +17,9 @@ uniform vec3 uColor[16];  // tile colors, linear light: pow(srgb, 2.2)
 uniform sampler2D uAtlas; // 4x4 cells, icon mask in red, mipmapped, trilinear
 out vec4 o;
 
-const float H=.14,SO=1.,BR=.47,CO=.68,SP=.66,SI=.56,WA=.24,DR=.38,AU=.48,BM=.15,IC=.62;
-const float SG=.3676;     // color blending, as a gaussian width
+const float H=.11,SO=1.,BR=.47,CO=1.05,SP=.77,SI=.37,WA=.25,DR=0.,AU=.75,BM=.23,IC=.52;
+const float SG=.53;       // color blending, as a gaussian width
+const float SW=11.;       // width of the light on the selection, in % of view width
 const float ICON=10.668;  // 24-grid icon box in % of view width
 const vec3 Y=vec3(.2126,.7152,.0722);
 
@@ -37,8 +38,8 @@ vec3 light(vec2 u){float PL=uRowY-.01,d=(u.x-.5)*100.,s=slot(d),q=uLight+s;
  float live=1.+DR*(.28*sin(q*wave(4.)+uTime*.5)+.2*sin(q*wave(7.)-uTime*.37+y*7.));
  float h=H*.5*(1.+DR*.14*sin(q*wave(5.)+uTime*.43)),p=mix(9.,1.7,SO);
  float v=exp(-pow(abs(y)/h,p)*.9)+.08*SO*exp(-abs(y)/(h+.05));
- vec2 f=vec2(d/15.,y*100./13.);float spot=SP*1.4*exp(-dot(f,f));
- vec3 c=hue(q)*BR*1.5*max(.1,live)*mix(1.,SI,smoothstep(.3,2.3,abs(s)))*(v+spot*(.4+.6*v));
+ vec2 f=vec2(d/SW,y*100./13.);float spot=SP*1.4*exp(-dot(f,f));
+ vec3 c=hue(q)*BR*1.5*max(.1,live)*mix(1.,SI,smoothstep(.3,2.3,abs(s)*15./SW))*(v+spot*(.4+.6*v));
  vec2 g=u-vec2(.5,-.35);float an=g.x/g.y,up=smoothstep(PL+.02,-.3,u.y);
  float ray=.55+.25*sin(an*23.+uTime*.11)+.2*sin(an*61.-uTime*.17);
  return c+hue(uLight+slot(an*(PL+.35)*100.)*.9)*BM*BR*.5*up*ray*(1.-smoothstep(.25,1.1,abs(an)))*smoothstep(-.35,PL,u.y);}

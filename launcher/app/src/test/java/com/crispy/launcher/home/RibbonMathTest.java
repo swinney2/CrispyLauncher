@@ -82,7 +82,8 @@ public class RibbonMathTest {
             assertEquals(CarouselMath.centerOffsetX(i, centerW, 16f) / 9.6f, x[i], 0.001f);
             assertEquals(CarouselMath.scaleForDistance(i), k[i], 0f);
         }
-        assertEquals(0.56f, k[4], 0f);
+        assertEquals(0.46f, k[4], 0f);
+        for (int i = 1; i < 5; i++) assertTrue("tiles keep shrinking outward", k[i] < k[i - 1]);
         for (int i = 1; i < 5; i++) assertTrue(x[i] > x[i - 1]);
         assertTrue("slot 4 must lie past the screen edge", x[4] > 50f);
     }
