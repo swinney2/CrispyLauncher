@@ -253,6 +253,12 @@
             android:exported="true"
             android:permission="android.permission.WRITE_SECURE_SETTINGS" />
 
+        <provider
+            android:name="com.crispy.launcher.games.RomFileProvider"
+            android:authorities="${applicationId}.rom"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
         <!-- The remote's Input button (KEYCODE_TV or KEYCODE_TV_INPUT) opens the input switcher, and input_key_keycodes and
          app_keys (config.xml or a theme) bring back other remote buttons; see InputKeyService. -->
         <!-- Bound again by the system after a force stop, which restarts Home on firmware that kills
