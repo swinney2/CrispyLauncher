@@ -6,7 +6,7 @@ package com.crispy.launcher.home;
  */
 public final class CarouselSlide {
 
-    public static final long RIBBON_SLIDE_NANOS = 701_000_000L;
+    public static final long RIBBON_SLIDE_NANOS = OneLightTokens.SLIDE_MS * 1_000_000L;
 
     public final int selectedIndex;
     public final float startOffset;

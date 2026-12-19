@@ -184,7 +184,11 @@ public final class GameContextMenuOverlay {
         row.setId(View.generateViewId());
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        CrispyGlassSurface.applyMenuRow(row, activity, new com.crispy.launcher.settings.SettingsPrefsStore(activity), glassLightSource);
+        OneLightGlowDrawable glow = new OneLightGlowDrawable(OneLightGlowDrawable.Preset.MENU);
+        if (currentGame != null && currentGame.platform != null) {
+            glow.setLightColor(currentGame.platform.glowColor);
+        }
+        row.setBackground(glow);
         row.setFocusable(true);
         row.setClickable(true);
         row.setPadding(Math.round(12f * dp), 0, Math.round(12f * dp), 0);

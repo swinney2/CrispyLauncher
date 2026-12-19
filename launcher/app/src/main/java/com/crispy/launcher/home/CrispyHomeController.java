@@ -150,12 +150,13 @@ public final class CrispyHomeController {
         FrameLayout modalOverlay = activity.findViewById(R.id.crispy_modal_overlay);
 
         dp = activity.getResources().getDisplayMetrics().density;
-        interRegular = activity.getResources().getFont(R.font.inter_regular);
-        interBold = activity.getResources().getFont(R.font.inter_bold);
+        interRegular = activity.getResources().getFont(R.font.asap_regular);
+        interBold = activity.getResources().getFont(R.font.asap_bold);
         colorTextPrimary = activity.getResources().getColor(R.color.crispy_color_text_primary, null);
         colorTextSecondary = activity.getResources().getColor(R.color.crispy_color_text_secondary, null);
         colorTextMuted = activity.getResources().getColor(R.color.crispy_color_text_muted, null);
         defaultBackdropColor = activity.getResources().getColor(R.color.crispy_color_bg, null);
+        heroSubtitle.setAlpha(OneLightTokens.SUBTITLE_ALPHA);
 
         appContextMenu = new AppContextMenuOverlay(activity, modalOverlay, mainContent, new AppContextMenuOverlay.Callback() {
             @Override
@@ -746,7 +747,7 @@ public final class CrispyHomeController {
             tab.setText(row.label);
             tab.setTextAppearance(R.style.TextAppearance_Crispy_RowTab);
             tab.setPadding(padH, padV, padH, padV);
-            tab.setBackgroundResource(R.drawable.crispy_row_tab_focus_bg);
+            tab.setBackground(new OneLightGlowDrawable(OneLightGlowDrawable.Preset.SMALL));
             tab.setFocusable(true);
             tab.setFocusableInTouchMode(true);
 
@@ -754,6 +755,8 @@ public final class CrispyHomeController {
                 if (hasFocus && activeRow != row) {
                     selectRow(row, true);
                 }
+                updateRowTabStyling();
+                updateRowDimState();
             });
 
             tab.setOnKeyListener((v, keyCode, event) -> {
@@ -798,6 +801,17 @@ public final class CrispyHomeController {
         btnSearch.setOnKeyListener(downToRowSwitcher);
         btnWifi.setOnKeyListener(downToRowSwitcher);
         btnSettings.setOnKeyListener(downToRowSwitcher);
+
+        for (ImageButton hb : new ImageButton[]{btnSearch, btnWifi, btnSettings}) {
+            hb.setBackground(new OneLightGlowDrawable(OneLightGlowDrawable.Preset.SMALL));
+            hb.setOnFocusChangeListener((v, hasFocus) -> {
+                float targetScale = hasFocus ? OneLightTokens.FOCUS_TEXT_SCALE : 1f;
+                v.animate().scaleX(targetScale).scaleY(targetScale)
+                        .setDuration(OneLightTokens.TEXT_FADE_MS / 2L).start();
+                updateRowDimState();
+            });
+        }
+        carousel.setOnFocusChangeListener((v, hasFocus) -> updateRowDimState());
 
         btnSearch.setOnClickListener(v ->
                 activity.startActivity(new Intent(activity, CrispySearchActivity.class)));
@@ -951,11 +965,73 @@ public final class CrispyHomeController {
     }
 
     private void updateRowTabStyling() {
+        int lightColor = currentOneLightColor();
         for (Map.Entry<HomeRow, TextView> entry : rowTabs.entrySet()) {
             boolean isActive = entry.getKey() == activeRow;
             TextView tab = entry.getValue();
-            tab.setTypeface(isActive ? interBold : interRegular);
-            tab.setTextColor(isActive ? colorTextPrimary : colorTextSecondary);
+            boolean isFocused = tab.hasFocus();
+            tab.setTypeface(isActive || isFocused ? interBold : interRegular);
+            tab.setTextColor(isActive || isFocused ? colorTextPrimary : colorTextSecondary);
+            tab.setAlpha(isFocused ? 1f : (isActive ? 0.92f : OneLightTokens.QUIET_ALPHA));
+            float targetScale = isFocused ? OneLightTokens.FOCUS_TEXT_SCALE : 1f;
+            tab.animate().scaleX(targetScale).scaleY(targetScale)
+                    .setDuration(OneLightTokens.TEXT_FADE_MS / 2L).start();
+            if (tab.getBackground() instanceof OneLightGlowDrawable) {
+                ((OneLightGlowDrawable) tab.getBackground()).setLightColor(lightColor);
+            }
+        }
+        for (ImageButton hb : new ImageButton[]{btnSearch, btnWifi, btnSettings}) {
+            if (hb.getBackground() instanceof OneLightGlowDrawable) {
+                ((OneLightGlowDrawable) hb.getBackground()).setLightColor(lightColor);
+            }
+        }
+    }
+
+    private void updateRowDimState() {
+        boolean awayFromRow = btnSearch.hasFocus() || btnWifi.hasFocus() || btnSettings.hasFocus();
+        if (!awayFromRow) {
+            for (TextView tab : rowTabs.values()) {
+                if (tab.hasFocus()) {
+                    awayFromRow = true;
+                    break;
+                }
+            }
+        }
+        float targetAlpha = awayFromRow ? OneLightTokens.ROW_WHEN_LEFT : 1f;
+        carousel.animate().alpha(targetAlpha).setDuration(OneLightTokens.TEXT_FADE_MS / 2L).start();
+        if (ribbonShown) {
+            lightRibbon.animate().alpha(awayFromRow ? OneLightTokens.ROW_WHEN_LEFT : 1f)
+                    .setDuration(OneLightTokens.TEXT_FADE_MS / 2L).start();
+        }
+    }
+
+    private int currentOneLightColor() {
+        HomeItem selected = carousel.getSelectedItem();
+        if (selected != null) {
+            if (selected.consoleGlowColor != 0) return selected.consoleGlowColor;
+            if (selected.backdropTintColor != 0) return selected.backdropTintColor;
+        }
+        return 0xFFE8EEF7;
+    }
+
+    private void setHeroTextAnimated(String title, String subtitle) {
+        String safeTitle = title != null ? title : "";
+        String safeSub = subtitle != null ? subtitle : "";
+        boolean changed = !safeTitle.equals(String.valueOf(heroTitle.getText()))
+                || !safeSub.equals(String.valueOf(heroSubtitle.getText()));
+        heroTitle.setText(safeTitle);
+        heroSubtitle.setText(safeSub);
+        if (changed) {
+            heroTitle.animate().cancel();
+            heroSubtitle.animate().cancel();
+            heroTitle.setAlpha(0.35f);
+            heroSubtitle.setAlpha(0.2f);
+            heroTitle.animate().alpha(1f).setDuration(OneLightTokens.TEXT_FADE_MS).start();
+            heroSubtitle.animate().alpha(OneLightTokens.SUBTITLE_ALPHA)
+                    .setDuration(OneLightTokens.TEXT_FADE_MS).start();
+        } else {
+            heroTitle.setAlpha(1f);
+            heroSubtitle.setAlpha(OneLightTokens.SUBTITLE_ALPHA);
         }
     }
 
@@ -965,8 +1041,7 @@ public final class CrispyHomeController {
 
     private void updateHeroAndBackdrop(HomeItem item, boolean immediateBackdrop) {
         if (item == null) {
-            heroTitle.setText(activeRow.label);
-            heroSubtitle.setText(activeRow.emptyHint);
+            setHeroTextAnimated(activeRow.label, activeRow.emptyHint);
             showPlainBackdrop(defaultBackdropColor, immediateBackdrop);
             return;
         }
@@ -1072,8 +1147,8 @@ public final class CrispyHomeController {
             }
         }
 
-        heroTitle.setText(heroName);
-        heroSubtitle.setText(subtitleText);
+        setHeroTextAnimated(heroName, subtitleText);
+        updateRowTabStyling();
         if (ribbonShown) {
             showPlainBackdrop(defaultBackdropColor, immediateBackdrop);
         } else if (artBmp == null || asyncGameBackdrop) {

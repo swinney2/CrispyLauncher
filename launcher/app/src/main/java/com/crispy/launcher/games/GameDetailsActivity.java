@@ -83,9 +83,26 @@ public final class GameDetailsActivity extends Activity {
         lastPlayedView = findViewById(R.id.crispy_details_last_played);
         View btnStart = findViewById(R.id.crispy_details_start);
         View btnFav = findViewById(R.id.crispy_details_favorite);
-        CrispyGlassSurface.applyHeaderButton(btnBack, this, settingsStore, glassLightSource);
-        CrispyGlassSurface.applyButton(btnStart, this, settingsStore, glassLightSource);
-        CrispyGlassSurface.applyButton(btnFav, this, settingsStore, glassLightSource);
+        int actionGlowColor = game.platform.glowColor != 0 ? game.platform.glowColor : game.platform.backdropTint;
+        com.crispy.launcher.home.OneLightGlowDrawable backGlow =
+                new com.crispy.launcher.home.OneLightGlowDrawable(com.crispy.launcher.home.OneLightGlowDrawable.Preset.SMALL);
+        backGlow.setLightColor(actionGlowColor);
+        btnBack.setBackground(backGlow);
+        com.crispy.launcher.home.OneLightGlowDrawable startGlow =
+                new com.crispy.launcher.home.OneLightGlowDrawable(com.crispy.launcher.home.OneLightGlowDrawable.Preset.ACTION);
+        startGlow.setLightColor(actionGlowColor);
+        btnStart.setBackground(startGlow);
+        com.crispy.launcher.home.OneLightGlowDrawable favGlow =
+                new com.crispy.launcher.home.OneLightGlowDrawable(com.crispy.launcher.home.OneLightGlowDrawable.Preset.ACTION);
+        favGlow.setLightColor(actionGlowColor);
+        btnFav.setBackground(favGlow);
+        View.OnFocusChangeListener actionFocusScale = (v, hasFocus) -> {
+            float targetScale = hasFocus ? com.crispy.launcher.home.OneLightTokens.FOCUS_TEXT_SCALE : 1f;
+            v.animate().scaleX(targetScale).scaleY(targetScale)
+                    .setDuration(com.crispy.launcher.home.OneLightTokens.TEXT_FADE_MS / 2L).start();
+        };
+        btnStart.setOnFocusChangeListener(actionFocusScale);
+        btnFav.setOnFocusChangeListener(actionFocusScale);
         favIcon = findViewById(R.id.crispy_details_favorite_icon);
         favLabel = findViewById(R.id.crispy_details_favorite_label);
 

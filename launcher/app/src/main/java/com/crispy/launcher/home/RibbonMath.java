@@ -7,12 +7,12 @@ public final class RibbonMath {
     public static final int SLOTS = 5;
     /** CarouselMath stops growing after slot 3; the ribbon needs one more slot past the screen edge. */
     public static final float SCALE_SLOT_4 = 0.46f;
-    public static final float ROW_Y = 0.80f;
+    public static final float ROW_Y = OneLightTokens.ROW_Y;
     public static final int SCAN_TILE_COLOR = 0xFF7E8CA3;
     /** Same value as DR in ribbon.frag. At 0 the wave holds its shape. */
     public static final float SWAY_PER_SECOND = 0f;
 
-    private static final float LIGHT_FOLLOW_SECONDS = 0.035f;
+    private static final float LIGHT_FOLLOW_SECONDS = OneLightTokens.LIGHT_TRAIL_MS / 1000f;
     private static final float CLOCK_WRAP = 628.3185307f;
     private static final float LIGHT_SETTLED = 0.0005f;
 
@@ -71,7 +71,7 @@ public final class RibbonMath {
         return (float) Math.pow((channel & 0xFF) / 255.0, 2.2);
     }
 
-    /** uLight: trail pos by exp(-dt/0.035), going the short way around rows that loop. */
+    /** uLight: trail pos by exp(-dt/LIGHT_FOLLOW_SECONDS), going the short way around rows that loop. */
     public static float followLight(float light, float pos, int count, float dtSeconds) {
         float behind = pos - light;
         if (wraps(count)) behind -= count * Math.round(behind / count);

@@ -14,7 +14,7 @@
 
     <!-- Text & icon foregrounds -->
     <color name="crispy_color_text_primary">#FFFFFFFF</color>
-    <color name="crispy_color_text_secondary">#B3FFFFFF</color>
+    <color name="crispy_color_text_secondary">#99FFFFFF</color>
     <color name="crispy_color_text_muted">#73FFFFFF</color>
     <color name="crispy_color_icon_primary">#FFFFFFFF</color>
     <color name="crispy_color_icon_secondary">#B3FFFFFF</color>
@@ -52,8 +52,8 @@
     <dimen name="crispy_icon_card_size">44dp</dimen>
     <dimen name="crispy_icon_menu_size">20dp</dimen>
 
-    <!-- Typography scale (Inter Regular & Inter Bold only) -->
-    <dimen name="crispy_text_hero_title">40sp</dimen>
+    <!-- Typography scale (Cal Sans titles, Asap menus/tabs/body) -->
+    <dimen name="crispy_text_hero_title">45sp</dimen>
     <dimen name="crispy_text_hero_subtitle">16sp</dimen>
     <dimen name="crispy_text_row_switcher">16sp</dimen>
     <dimen name="crispy_text_card_label">15sp</dimen>

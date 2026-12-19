@@ -30,15 +30,15 @@ public class CarouselMathTest {
         assertEquals(0.50f, CarouselMath.glassFadeForDistance(1.5f), 0.001f);
 
         assertEquals(1.00f, CarouselMath.contentFadeForDistance(0f), 0.0001f);
-        assertEquals(0.80f, CarouselMath.contentFadeForDistance(1f), 0.0001f);
-        assertEquals(0.55f, CarouselMath.contentFadeForDistance(2f), 0.0001f);
+        assertEquals(0.76f, CarouselMath.contentFadeForDistance(1f), 0.0001f);
+        assertEquals(0.52f, CarouselMath.contentFadeForDistance(2f), 0.0001f);
         assertEquals(0.00f, CarouselMath.contentFadeForDistance(3f), 0.0001f);
-        assertEquals(0.90f, CarouselMath.contentFadeForDistance(0.5f), 0.001f);
+        assertEquals(0.88f, CarouselMath.contentFadeForDistance(0.5f), 0.001f);
 
         assertEquals(1.00f, CarouselMath.artworkFadeForDistance(0f), 0.0001f);
-        assertEquals(0.80f, CarouselMath.artworkFadeForDistance(1f), 0.0001f);
-        assertEquals(0.55f, CarouselMath.artworkFadeForDistance(2f), 0.0001f);
-        assertEquals(0.675f, CarouselMath.artworkFadeForDistance(1.5f), 0.001f);
+        assertEquals(0.81f, CarouselMath.artworkFadeForDistance(1f), 0.0001f);
+        assertEquals(0.62f, CarouselMath.artworkFadeForDistance(2f), 0.0001f);
+        assertEquals(0.715f, CarouselMath.artworkFadeForDistance(1.5f), 0.001f);
     }
 
     @Test

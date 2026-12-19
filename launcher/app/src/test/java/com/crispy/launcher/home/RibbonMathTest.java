@@ -64,12 +64,13 @@ public class RibbonMathTest {
     }
 
     @Test
-    public void slideIsCubicEaseOutOver701Milliseconds() {
+    public void slideIsCubicEaseOutOverConfiguredSlideDuration() {
         CarouselSlide s = CarouselSlide.at(0).stepTo(1, 1, 16, 0L);
+        long dur = CarouselSlide.RIBBON_SLIDE_NANOS;
         assertEquals(1f, s.offsetAt(0L), 0f);
-        assertEquals(0.125f, s.offsetAt(350_500_000L), 0.0001f);
-        assertTrue(s.isMovingAt(700_999_999L));
-        assertFalse(s.isMovingAt(701_000_000L));
+        assertEquals(0.125f, s.offsetAt(dur / 2L), 0.0001f);
+        assertTrue(s.isMovingAt(dur - 1L));
+        assertFalse(s.isMovingAt(dur));
     }
 
     @Test

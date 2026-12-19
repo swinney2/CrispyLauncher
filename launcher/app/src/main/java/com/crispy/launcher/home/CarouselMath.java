@@ -22,13 +22,13 @@ public final class CarouselMath {
     public static final float GLASS_FADE_OUT = 0.00f;
 
     public static final float CONTENT_FADE_CENTER = 1.00f;
-    public static final float CONTENT_FADE_NEAR = 0.80f;
-    public static final float CONTENT_FADE_FAR = 0.55f;
+    public static final float CONTENT_FADE_NEAR = 0.76f;
+    public static final float CONTENT_FADE_FAR = 0.52f;
     public static final float CONTENT_FADE_OUT = 0.00f;
 
     public static final float ARTWORK_FADE_CENTER = 1.00f;
-    public static final float ARTWORK_FADE_NEAR = 0.80f;
-    public static final float ARTWORK_FADE_FAR = 0.55f;
+    public static final float ARTWORK_FADE_NEAR = 0.81f;
+    public static final float ARTWORK_FADE_FAR = OneLightTokens.CARD_SIDE_LIGHT;
     public static final float ARTWORK_FADE_OUT = 0.00f;
 
     /** Legacy aliases matching icon/label fade curve. */

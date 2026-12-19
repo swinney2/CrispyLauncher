@@ -95,7 +95,9 @@ public final class AppContextMenuOverlay {
         View btnInfo = rootView.findViewById(R.id.crispy_menu_app_info);
         for (View row : new View[]{btnOpen, btnFav, btnMove, btnHide, btnInfo}) {
             if (row != null) {
-                CrispyGlassSurface.applyMenuRow(row, activity, glassSettings, glassLightSource);
+                OneLightGlowDrawable glow = new OneLightGlowDrawable(OneLightGlowDrawable.Preset.MENU);
+                glow.setLightColor(item.backdropTintColor != 0 ? item.backdropTintColor : 0xFFE8EEF7);
+                row.setBackground(glow);
             }
         }
 

@@ -2,61 +2,61 @@
 <!-- CrispyLauncher semantic typography and surface styles consuming crispy_tokens.xml. -->
 <resources>
     <style name="TextAppearance.Crispy" parent="android:TextAppearance">
-        <item name="android:fontFamily">@font/inter_regular</item>
+        <item name="android:fontFamily">@font/asap_regular</item>
         <item name="android:textColor">@color/crispy_color_text_primary</item>
         <item name="android:includeFontPadding">false</item>
     </style>
 
     <style name="TextAppearance.Crispy.HeroTitle">
-        <item name="android:fontFamily">@font/inter_bold</item>
+        <item name="android:fontFamily">@font/cal_sans_regular</item>
         <item name="android:textSize">@dimen/crispy_text_hero_title</item>
         <item name="android:textColor">@color/crispy_color_text_primary</item>
         <item name="android:letterSpacing">-0.02</item>
     </style>
 
     <style name="TextAppearance.Crispy.HeroSubtitle">
-        <item name="android:fontFamily">@font/inter_regular</item>
+        <item name="android:fontFamily">@font/asap_regular</item>
         <item name="android:textSize">@dimen/crispy_text_hero_subtitle</item>
         <item name="android:textColor">@color/crispy_color_text_secondary</item>
     </style>
 
     <style name="TextAppearance.Crispy.RowTab">
-        <item name="android:fontFamily">@font/inter_regular</item>
+        <item name="android:fontFamily">@font/asap_regular</item>
         <item name="android:textSize">@dimen/crispy_text_row_switcher</item>
         <item name="android:textColor">@color/crispy_color_text_secondary</item>
     </style>
 
     <style name="TextAppearance.Crispy.RowTab.Active">
-        <item name="android:fontFamily">@font/inter_bold</item>
+        <item name="android:fontFamily">@font/asap_bold</item>
         <item name="android:textColor">@color/crispy_color_text_primary</item>
     </style>
 
     <style name="TextAppearance.Crispy.CardLabel">
-        <item name="android:fontFamily">@font/inter_regular</item>
+        <item name="android:fontFamily">@font/asap_regular</item>
         <item name="android:textSize">@dimen/crispy_text_card_label</item>
         <item name="android:textColor">@color/crispy_color_text_primary</item>
     </style>
 
     <style name="TextAppearance.Crispy.Header">
-        <item name="android:fontFamily">@font/inter_regular</item>
+        <item name="android:fontFamily">@font/asap_regular</item>
         <item name="android:textSize">@dimen/crispy_text_header</item>
         <item name="android:textColor">@color/crispy_color_text_primary</item>
     </style>
 
     <style name="TextAppearance.Crispy.SectionTitle">
-        <item name="android:fontFamily">@font/inter_bold</item>
+        <item name="android:fontFamily">@font/cal_sans_regular</item>
         <item name="android:textSize">@dimen/crispy_text_section_title</item>
         <item name="android:textColor">@color/crispy_color_text_primary</item>
     </style>
 
     <style name="TextAppearance.Crispy.Body">
-        <item name="android:fontFamily">@font/inter_regular</item>
+        <item name="android:fontFamily">@font/asap_regular</item>
         <item name="android:textSize">@dimen/crispy_text_body</item>
         <item name="android:textColor">@color/crispy_color_text_primary</item>
     </style>
 
     <style name="TextAppearance.Crispy.Caption">
-        <item name="android:fontFamily">@font/inter_regular</item>
+        <item name="android:fontFamily">@font/asap_regular</item>
         <item name="android:textSize">@dimen/crispy_text_caption</item>
         <item name="android:textColor">@color/crispy_color_text_secondary</item>
     </style>
