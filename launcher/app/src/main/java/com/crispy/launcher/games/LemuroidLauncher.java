@@ -39,6 +39,18 @@ public final class LemuroidLauncher {
     public static boolean launchGame(Context context, GameEntry game, GameLibraryStore store) {
         if (game == null || game.platform == null) return false;
 
+        if (game.romPath != null && !game.romPath.startsWith("content://")) {
+            File romFile = new File(game.romPath);
+            if (!romFile.exists()) {
+                Toast.makeText(
+                        context,
+                        "Game file not found \u2014 check if your USB drive is connected",
+                        Toast.LENGTH_LONG
+                ).show();
+                return false;
+            }
+        }
+
         Intent launch = buildStandaloneIntent(context, game);
         if (launch != null) {
             try {
@@ -90,9 +102,42 @@ public final class LemuroidLauncher {
                 return buildMupen64Intent(context, romUri, game.romPath);
             case PSX:
                 return buildDuckStationIntent(context, game.romPath);
+            case GENESIS:
+            case SMS:
+            case GG:
+                return buildEmuExIntent(context, "com.explusalpha.MdEmu", romUri);
+            case PCE:
+                return buildEmuExIntent(context, "com.explusalpha.PceEmu", romUri);
+            case ATARI2600:
+                return buildEmuExIntent(context, "com.explusalpha.A2600Emu", romUri);
+            case NDS:
+                return buildGenericViewIntent(context, romUri,
+                        "me.magnum.melonds", "com.dsemu.drastic");
+            case PSP:
+                return buildGenericViewIntent(context, romUri,
+                        "org.ppsspp.ppssppgold", "org.ppsspp.ppsspp");
+            case DREAMCAST:
+                return buildGenericViewIntent(context, romUri,
+                        "com.flycast.emulator", "io.recompiled.redream");
             default:
                 return null;
         }
+    }
+
+    private static Intent buildGenericViewIntent(Context context, Uri romUri, String... pkgs) {
+        for (String pkg : pkgs) {
+            if (!isInstalled(context, pkg)) continue;
+            Intent intent = new Intent(Intent.ACTION_VIEW);
+            intent.setPackage(pkg);
+            intent.setDataAndType(romUri, "application/octet-stream");
+            intent.setClipData(ClipData.newRawUri("rom", romUri));
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                    | Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            context.grantUriPermission(pkg, romUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            return intent;
+        }
+        return null;
     }
 
     private static Intent buildEmuExIntent(Context context, String pkg, Uri romUri) {

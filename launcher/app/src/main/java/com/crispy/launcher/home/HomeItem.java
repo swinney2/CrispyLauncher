@@ -14,6 +14,7 @@ public final class HomeItem {
         CONSOLE,
         GAME,
         MEDIA,
+        ACTION,
         PLACEHOLDER
     }
 

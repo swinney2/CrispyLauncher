@@ -471,11 +471,11 @@ public final class ConsoleLibraryActivity extends Activity {
     // ---- Folder Picker & Storage Access ----------------------------------------------------------
 
     private void startAddGameFolderFlow() {
-        // If we already have storage access and /sdcard/ROMs exists, scan immediately in one click.
+        // If we already have storage access, scan internal ROMs + any mounted USB drives immediately.
         if (hasStorageReadAccess()) {
-            File defaultRoms = findDefaultRomsDirectory();
-            if (defaultRoms != null) {
-                startDirectoryScan(defaultRoms);
+            List<File> roots = RomStorageDiscovery.discoverScanRoots(this);
+            if (!roots.isEmpty()) {
+                startMultiDirectoryScan(roots);
                 return;
             }
         }
@@ -496,14 +496,22 @@ public final class ConsoleLibraryActivity extends Activity {
         showTvFolderChooserOverlay();
     }
 
-    private File findDefaultRomsDirectory() {
-        File ext = Environment.getExternalStorageDirectory();
-        if (ext == null || !ext.exists()) return null;
-        File roms = new File(ext, "ROMs");
-        if (roms.exists() && roms.isDirectory()) return roms;
-        File romsLower = new File(ext, "Roms");
-        if (romsLower.exists() && romsLower.isDirectory()) return romsLower;
-        return null;
+    private void startMultiDirectoryScan(List<File> roots) {
+        String label = RomStorageDiscovery.describeScanRoots(roots);
+        ScanUi ui = showScanModal(label);
+        activeScanner = new RomScanner();
+        activeScanner.scanFolders(this, roots, libraryStore, new RomScanner.Listener() {
+            @Override
+            public void onProgress(RomScanner.Progress p) {
+                ui.update(p);
+            }
+
+            @Override
+            public void onFinished(RomScanner.Progress finalP, List<GameEntry> matched, boolean cancelled) {
+                activeScanner = null;
+                ui.finish(finalP, cancelled);
+            }
+        });
     }
 
     private boolean hasRealSafFolderPicker() {

@@ -50,9 +50,19 @@ public final class RomScanner {
     }
 
     public void scanFolder(Context context, File rootDir, GameLibraryStore store, Listener listener) {
+        List<File> single = new ArrayList<>(1);
+        if (rootDir != null) single.add(rootDir);
+        scanFolders(context, single, store, listener);
+    }
+
+    public void scanFolders(Context context, List<File> rootDirs, GameLibraryStore store, Listener listener) {
         new Thread(() -> {
             List<File> files = new ArrayList<>();
-            collectFiles(rootDir, files);
+            if (rootDirs != null) {
+                for (File rootDir : rootDirs) {
+                    collectFiles(rootDir, files);
+                }
+            }
             int total = files.size();
             int scanned = 0;
             int matched = 0;
@@ -93,7 +103,11 @@ public final class RomScanner {
             if (!matchedList.isEmpty()) {
                 store.mergeScannedGames(matchedList);
             }
-            store.addConfiguredFolder(rootDir.getAbsolutePath());
+            if (rootDirs != null) {
+                for (File rootDir : rootDirs) {
+                    if (rootDir != null) store.addConfiguredFolder(rootDir.getAbsolutePath());
+                }
+            }
 
             Progress finalProgress = new Progress(scanned, total, matched, review, skipped, "");
             boolean wasCancelled = cancelled.get();
@@ -163,7 +177,9 @@ public final class RomScanner {
             if (cancelled.get()) return;
             if (child.getName().startsWith(".")) continue;
             if (child.isDirectory()) {
-                collectFiles(child, out);
+                if (!RomStorageDiscovery.isSkippedSystemDir(child.getName())) {
+                    collectFiles(child, out);
+                }
             } else if (child.isFile()) {
                 out.add(child);
             }

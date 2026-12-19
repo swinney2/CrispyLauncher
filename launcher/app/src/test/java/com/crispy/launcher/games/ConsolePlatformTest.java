@@ -21,6 +21,18 @@ public class ConsolePlatformTest {
         assertEquals(ConsolePlatform.GB, ConsolePlatform.detectByExtension("Tetris (World) (Rev 1).gb"));
         assertEquals(ConsolePlatform.NES, ConsolePlatform.detectByExtension("Super Mario Bros.nes"));
         assertEquals(ConsolePlatform.PSX, ConsolePlatform.detectByExtension("Metal Gear Solid.chd"));
+        assertEquals(ConsolePlatform.GENESIS, ConsolePlatform.detectByExtension("Sonic the Hedgehog (USA).md"));
+        assertEquals(ConsolePlatform.NDS, ConsolePlatform.detectByExtension("New Super Mario Bros.nds"));
+        assertEquals(ConsolePlatform.PSP, ConsolePlatform.detectByExtension("Crisis Core.cso"));
+        assertEquals(ConsolePlatform.DREAMCAST, ConsolePlatform.detectByExtension("Crazy Taxi.cdi"));
+        assertEquals(ConsolePlatform.SMS, ConsolePlatform.detectByExtension("Phantasy Star.sms"));
+        assertEquals(ConsolePlatform.GG, ConsolePlatform.detectByExtension("Sonic Chaos.gg"));
+        assertEquals(ConsolePlatform.PCE, ConsolePlatform.detectByExtension("Bonk's Adventure.pce"));
+        assertEquals(ConsolePlatform.ATARI2600, ConsolePlatform.detectByExtension("Pitfall.a26"));
+        assertTrue(RomStorageDiscovery.isSkippedSystemDir("Android"));
+        assertTrue(RomStorageDiscovery.isSkippedSystemDir("LOST.DIR"));
+        assertTrue(RomStorageDiscovery.isSkippedSystemDir(".Trash-1000"));
+        assertFalse(RomStorageDiscovery.isSkippedSystemDir("Genesis"));
         assertNull(ConsolePlatform.detectByExtension("readme.txt"));
         assertNull(ConsolePlatform.detectByExtension("mystery.zip"));
 

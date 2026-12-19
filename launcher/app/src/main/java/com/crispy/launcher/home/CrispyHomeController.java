@@ -77,10 +77,13 @@ public final class CrispyHomeController {
     private final TextView heroSubtitle;
     private final LinearLayout rowSwitcher;
     private final TaperedCarouselView carousel;
+    private static final String ACTION_SCAN_GAMES = "action:scan_games";
+
     private final AppContextMenuOverlay appContextMenu;
     private final GameContextMenuOverlay gameContextMenu;
     private final WifiQuickPanelOverlay wifiQuickPanel;
     private final BackdropCustomizeOverlay backdropOverlay;
+    private final RomScanOverlay romScanOverlay;
     private String pendingBackdropKey = "";
 
     private final Typeface interRegular;
@@ -230,6 +233,20 @@ public final class CrispyHomeController {
                     }
                 });
 
+        romScanOverlay = new RomScanOverlay(activity, modalOverlay, mainContent, gameStore,
+                new RomScanOverlay.Callback() {
+                    @Override
+                    public void onScanFinished() {
+                        reloadAllRowsPreservingSelection();
+                        carousel.requestFocus();
+                    }
+
+                    @Override
+                    public void onDismissed() {
+                        carousel.requestFocus();
+                    }
+                });
+
         initRows();
         buildRowSwitcher();
         wireHeaderButtons();
@@ -251,7 +268,8 @@ public final class CrispyHomeController {
             clockReceiverRegistered = true;
         }
         if (!appContextMenu.isShowing() && !gameContextMenu.isShowing()
-                && !wifiQuickPanel.isShowing() && !backdropOverlay.isShowing() && !carousel.isReorderMode()) {
+                && !wifiQuickPanel.isShowing() && !backdropOverlay.isShowing()
+                && !romScanOverlay.isShowing() && !carousel.isReorderMode()) {
             applyHeaderSettings();
             applyAppearanceSettings();
             buildRowSwitcher();
@@ -283,6 +301,9 @@ public final class CrispyHomeController {
         }
         if (backdropOverlay.isShowing()) {
             backdropOverlay.dismiss();
+        }
+        if (romScanOverlay.isShowing()) {
+            romScanOverlay.dismiss();
         }
         if (carousel.isReorderMode()) {
             finishReorderMode();
@@ -317,6 +338,10 @@ public final class CrispyHomeController {
             backdropOverlay.dismiss();
             return true;
         }
+        if (romScanOverlay.isShowing()) {
+            romScanOverlay.dismiss();
+            return true;
+        }
         if (carousel.isReorderMode()) {
             finishReorderMode();
             return true;
@@ -332,7 +357,7 @@ public final class CrispyHomeController {
         rowData.put(HomeRow.APPS, AppCatalog.loadVisibleApps(activity, appPrefs));
         savedRowIndex.put(HomeRow.APPS, 0);
         rowData.put(HomeRow.GAMES, buildConsoleItems());
-        savedRowIndex.put(HomeRow.GAMES, 2); // Start centered on SNES, matching Screen 02
+        savedRowIndex.put(HomeRow.GAMES, 0);
         rowData.put(HomeRow.CONTINUE_PLAYING, buildContinuePlayingItems());
         savedRowIndex.put(HomeRow.CONTINUE_PLAYING, 0);
         rowData.put(HomeRow.FAVOURITES, buildMixedFavoriteItems());
@@ -386,7 +411,7 @@ public final class CrispyHomeController {
 
         List<HomeItem> consoles = buildConsoleItems();
         rowData.put(HomeRow.GAMES, consoles);
-        savedRowIndex.put(HomeRow.GAMES, findItemIdIndex(consoles, focusId, savedRowIndex.getOrDefault(HomeRow.GAMES, 2)));
+        savedRowIndex.put(HomeRow.GAMES, findItemIdIndex(consoles, focusId, savedRowIndex.getOrDefault(HomeRow.GAMES, 0)));
 
         List<HomeItem> playing = buildContinuePlayingItems();
         rowData.put(HomeRow.CONTINUE_PLAYING, playing);
@@ -486,19 +511,12 @@ public final class CrispyHomeController {
     }
 
     private List<HomeItem> buildConsoleItems() {
-        // Order matches Screen 02: PlayStation, NES, SNES (center), Nintendo 64, Game Boy Advance
-        ConsolePlatform[] order = {
-                ConsolePlatform.PSX,
-                ConsolePlatform.NES,
-                ConsolePlatform.SNES,
-                ConsolePlatform.N64,
-                ConsolePlatform.GBA
-        };
         List<String> favs = appPrefs.getFavourites();
-        List<HomeItem> list = new ArrayList<>(order.length);
-        for (ConsolePlatform p : order) {
+        List<HomeItem> list = new ArrayList<>();
+        for (ConsolePlatform p : ConsolePlatform.values()) {
             List<GameEntry> games = gameStore.getGamesForPlatform(p);
             int count = games.size();
+            if (count == 0) continue; // Only show consoles that actually have scanned games
             int favCount = 0;
             for (GameEntry g : games) {
                 if (favs.contains(AppPrefsStore.appFavouriteId(g.id)) || favs.contains(g.id)) {
@@ -506,30 +524,35 @@ public final class CrispyHomeController {
                 }
             }
             GameEntry lastPlayed = gameStore.getLastPlayedForPlatform(p);
-            String subtitle;
-            if (count == 0) {
-                subtitle = "No games yet \u00B7 Press OK to scan for games";
-            } else {
-                StringBuilder sb = new StringBuilder();
-                sb.append(count).append(count == 1 ? " game" : " games");
-                if (favCount > 0) {
-                    sb.append(" \u00B7 ").append(favCount).append(favCount == 1 ? " favorite" : " favorites");
-                }
-                if (lastPlayed != null) {
-                    sb.append(" \u00B7 Last played: ").append(lastPlayed.title);
-                }
-                subtitle = sb.toString();
+            StringBuilder sb = new StringBuilder();
+            sb.append(count).append(count == 1 ? " game" : " games");
+            if (favCount > 0) {
+                sb.append(" \u00B7 ").append(favCount).append(favCount == 1 ? " favorite" : " favorites");
+            }
+            if (lastPlayed != null) {
+                sb.append(" \u00B7 Last played: ").append(lastPlayed.title);
             }
             list.add(new HomeItem(
                     p.id,
                     HomeItem.Kind.CONSOLE,
                     p.shortLabel,
-                    subtitle,
+                    sb.toString(),
                     p.displayName,
                     activity.getDrawable(p.iconRes),
                     p.backdropTint
             ));
         }
+
+        // Always append a "Scan for games" tile at the end of the Games carousel
+        list.add(new HomeItem(
+                ACTION_SCAN_GAMES,
+                HomeItem.Kind.ACTION,
+                activity.getString(R.string.crispy_add_game_folder),
+                "Scan internal storage and USB drives for new consoles and games",
+                null,
+                activity.getDrawable(R.drawable.ic_crispy_folder_add),
+                defaultBackdropColor
+        ));
         return list;
     }
 
@@ -853,6 +876,10 @@ public final class CrispyHomeController {
 
     private void launchItem(HomeItem item) {
         if (item == null) return;
+        if (item.kind == HomeItem.Kind.ACTION && ACTION_SCAN_GAMES.equals(item.id)) {
+            romScanOverlay.startScan();
+            return;
+        }
         if (item.kind == HomeItem.Kind.CONSOLE) {
             Intent intent = new Intent(activity, ConsoleLibraryActivity.class);
             intent.putExtra(ConsoleLibraryActivity.EXTRA_PLATFORM_ID, item.id);

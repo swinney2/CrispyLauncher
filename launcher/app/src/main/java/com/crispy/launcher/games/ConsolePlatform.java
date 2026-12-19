@@ -74,6 +74,78 @@ public enum ConsolePlatform {
             0xFF161C16,
             "gambatte_libretro_android.so",
             Collections.singletonList("gb")
+    ),
+    GENESIS(
+            "genesis",
+            "Sega Genesis",
+            "Genesis",
+            R.drawable.ic_console_genesis,
+            0xFF141822,
+            "genesis_plus_gx_libretro_android.so",
+            Arrays.asList("md", "gen", "smd", "68k")
+    ),
+    NDS(
+            "nds",
+            "Nintendo DS",
+            "Nintendo DS",
+            R.drawable.ic_console_nds,
+            0xFF191922,
+            "melonds_libretro_android.so",
+            Arrays.asList("nds", "dsi")
+    ),
+    PSP(
+            "psp",
+            "PlayStation Portable",
+            "PSP",
+            R.drawable.ic_console_psp,
+            0xFF151824,
+            "ppsspp_libretro_android.so",
+            Collections.singletonList("cso")
+    ),
+    DREAMCAST(
+            "dreamcast",
+            "Dreamcast",
+            "Dreamcast",
+            R.drawable.ic_console_dreamcast,
+            0xFF1E1714,
+            "flycast_libretro_android.so",
+            Arrays.asList("cdi", "gdi")
+    ),
+    SMS(
+            "sms",
+            "Master System",
+            "Master System",
+            R.drawable.ic_console_games,
+            0xFF161820,
+            "genesis_plus_gx_libretro_android.so",
+            Collections.singletonList("sms")
+    ),
+    GG(
+            "gg",
+            "Game Gear",
+            "Game Gear",
+            R.drawable.ic_console_gba,
+            0xFF161A22,
+            "genesis_plus_gx_libretro_android.so",
+            Collections.singletonList("gg")
+    ),
+    PCE(
+            "pce",
+            "TurboGrafx-16",
+            "TurboGrafx-16",
+            R.drawable.ic_console_nes,
+            0xFF1E1614,
+            "mednafen_pce_fast_libretro_android.so",
+            Collections.singletonList("pce")
+    ),
+    ATARI2600(
+            "atari2600",
+            "Atari 2600",
+            "Atari 2600",
+            R.drawable.ic_console_games,
+            0xFF1D1814,
+            "stella_libretro_android.so",
+            Collections.singletonList("a26")
     );
 
     public final String id;
