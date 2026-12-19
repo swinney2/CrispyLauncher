@@ -14,7 +14,6 @@ import com.crispy.launcher.media.BackdropParams;
  * Debounced (180ms) two-layer cross-fading (260ms) atmospheric backdrop controller.
  * Always displays filtered backdrop bitmaps at full 1.0 alpha — brightness and contrast
  * are baked into the filter and dark overlay rather than ImageView alpha.
- * Drives GlassLightSource in exact lockstep with the backdrop crossfade.
  */
 public final class CrossfadeBackdropHelper {
 
@@ -25,7 +24,6 @@ public final class CrossfadeBackdropHelper {
     private final ImageView frontLayer;
     private final Handler handler = new Handler(Looper.getMainLooper());
 
-    private GlassLightSource glassLightSource;
     private ValueAnimator fadeAnimator;
     private Runnable pendingDebounce;
     private String activeKey = "";
@@ -34,10 +32,6 @@ public final class CrossfadeBackdropHelper {
     public CrossfadeBackdropHelper(ImageView backLayer, ImageView frontLayer) {
         this.backLayer = backLayer;
         this.frontLayer = frontLayer;
-    }
-
-    public void setGlassLightSource(GlassLightSource source) {
-        this.glassLightSource = source;
     }
 
     public void update(String key, Bitmap sourceBitmap, BackdropParams params, boolean enabled, boolean immediate) {
@@ -51,9 +45,6 @@ public final class CrossfadeBackdropHelper {
             cancelAnimator();
             final float startFront = frontLayer.getAlpha();
             final float startBack = backLayer.getAlpha();
-            if (glassLightSource != null) {
-                glassLightSource.clearBackdropLight();
-            }
             if (startFront < 0.01f && startBack < 0.01f) {
                 frontLayer.setAlpha(0f);
                 backLayer.setAlpha(0f);
@@ -78,9 +69,6 @@ public final class CrossfadeBackdropHelper {
                 cancelAnimator();
                 frontLayer.setAlpha(1f);
                 backLayer.setAlpha(0f);
-                if (glassLightSource != null) {
-                    glassLightSource.setCrossfadeProgress(1f);
-                }
             }
             return;
         }
@@ -135,12 +123,6 @@ public final class CrossfadeBackdropHelper {
         frontLayer.setImageBitmap(nextBlurred);
         frontLayer.setAlpha(0f);
 
-        final Bitmap prevLight = glassLightSource != null ? glassLightSource.getCurrLight() : null;
-        final Bitmap nextLight = BackdropBlurRenderer.getCachedGlassLight(key);
-        if (glassLightSource != null) {
-            glassLightSource.setBackdropLight(prevLight, nextLight, 0f);
-        }
-
         activeKey = key;
         fadeAnimator = ValueAnimator.ofFloat(0f, 1f);
         fadeAnimator.setDuration(CROSSFADE_MS);
@@ -149,9 +131,6 @@ public final class CrossfadeBackdropHelper {
             frontLayer.setAlpha(t);
             if (hasBack) {
                 backLayer.setAlpha(prevAlpha * (1f - t));
-            }
-            if (glassLightSource != null) {
-                glassLightSource.setCrossfadeProgress(t);
             }
         });
         fadeAnimator.start();

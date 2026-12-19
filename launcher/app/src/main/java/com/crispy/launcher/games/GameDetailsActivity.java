@@ -66,9 +66,6 @@ public final class GameDetailsActivity extends Activity {
         View artFrame = findViewById(R.id.crispy_details_art_frame);
         artPhoto = findViewById(R.id.crispy_details_art_photo);
         settingsStore = new SettingsPrefsStore(this);
-        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
-        glassLightSource.setScreenSize(dm.widthPixels, dm.heightPixels);
-        glassLightSource.setFallbackColor(game.platform.glowColor);
         glassLightSource.updateSettings(settingsStore);
         backdropOverlayView.configure(
                 BackdropOverlayView.Profile.DETAILS,
@@ -212,8 +209,6 @@ public final class GameDetailsActivity extends Activity {
                 if (!expectedRenderKey.equals(activeBackdropKey) || !expectedRenderKey.equals(k)) return;
                 backdropImage.setImageBitmap(blurred);
                 backdropImage.animate().alpha(1f).setDuration(260L).start();
-                android.graphics.Bitmap light = BackdropBlurRenderer.getCachedGlassLight(k);
-                glassLightSource.setBackdropLight(null, light, 1f);
             });
         });
     }

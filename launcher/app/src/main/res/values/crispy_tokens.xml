@@ -5,9 +5,9 @@
 <resources>
     <!-- Palette: near-black base, matte charcoal surfaces, crisp white focus -->
     <color name="crispy_color_bg">#FF0A0A0C</color>
-    <color name="crispy_color_surface">#FF20252A</color>
-    <color name="crispy_color_surface_elevated">#FF292E33</color>
-    <color name="crispy_color_surface_subtle">#FF26282E</color>
+    <color name="crispy_color_surface">#FF131417</color>
+    <color name="crispy_color_surface_elevated">#FF1B1D21</color>
+    <color name="crispy_color_surface_subtle">#FF17191D</color>
     <color name="crispy_color_scrim_backdrop">#B80A0A0C</color>
     <color name="crispy_color_scrim_modal">#CC000000</color>
     <color name="crispy_color_divider">#26FFFFFF</color>

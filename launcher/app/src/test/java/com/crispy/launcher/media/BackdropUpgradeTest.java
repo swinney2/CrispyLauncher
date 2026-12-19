@@ -166,24 +166,4 @@ public class BackdropUpgradeTest {
         float homeTitle = BackdropOverlayView.computeAlpha(BackdropOverlayView.Profile.HOME, 0.5f, 0.31f, cin.edge, cin.clear, cin.bars, cin.title);
         assertTrue("Expected Home title protection >= 0.64", homeTitle >= 0.64f);
     }
-
-    @Test
-    public void glassLightPassSmoothsAndCapsPeakLuminance() {
-        int srcW = 32, srcH = 18;
-        int[] bright = new int[srcW * srcH];
-        for (int i = 0; i < bright.length; i++) {
-            bright[i] = 0xFFFFFFFF;
-        }
-        int[] light = BackdropBlurRenderer.processGlassLightPixels(bright, srcW, srcH, 16, 9);
-        assertEquals(16 * 9, light.length);
-        int capMax = Math.round(GlassContrastMath.GLASS_LIGHT_PEAK_CAP * 255f) + 2;
-        for (int px : light) {
-            int r = (px >> 16) & 0xFF;
-            int g = (px >> 8) & 0xFF;
-            int b = px & 0xFF;
-            assertTrue("Expected capped red <= " + capMax + ", got " + r, r <= capMax);
-            assertTrue("Expected capped green <= " + capMax + ", got " + g, g <= capMax);
-            assertTrue("Expected capped blue <= " + capMax + ", got " + b, b <= capMax);
-        }
-    }
 }

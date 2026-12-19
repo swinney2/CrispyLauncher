@@ -134,10 +134,6 @@ public final class ConsoleLibraryActivity extends Activity {
         backdropHelper = new CrossfadeBackdropHelper(
                 findViewById(R.id.crispy_lib_backdrop_back),
                 findViewById(R.id.crispy_lib_backdrop_front));
-        backdropHelper.setGlassLightSource(glassLightSource);
-        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
-        glassLightSource.setScreenSize(dm.widthPixels, dm.heightPixels);
-        glassLightSource.setFallbackColor(platform.glowColor);
         glassLightSource.updateSettings(settingsStore);
         backdropOverlayView.configure(
                 BackdropOverlayView.Profile.LIBRARY,

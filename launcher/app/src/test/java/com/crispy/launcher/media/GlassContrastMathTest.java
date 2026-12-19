@@ -1,7 +1,5 @@
 package com.crispy.launcher.media;
 
-import com.crispy.launcher.games.ConsolePlatform;
-
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
@@ -18,56 +16,37 @@ public class GlassContrastMathTest {
     }
 
     @Test
-    public void guaranteesMinimumContrastForAllOpacitiesStatesAndConsoleGlows() {
-        int[] opacities = {0, 25, 50, 65, 85, 100};
-        for (int opacity : opacities) {
-            for (boolean frosted : new boolean[]{true, false}) {
-                for (boolean focused : new boolean[]{true, false}) {
-                    // Non-console glass surface (glowColor == 0)
-                    GlassContrastMath.Tuning plain = GlassContrastMath.computeSurfaceTuning(
-                            frosted, opacity, focused, 0, 0f);
-                    float plainContrast = GlassContrastMath.worstCaseContrastWithWhite(plain, 0);
-                    assertTrue("Plain contrast failed opacity=" + opacity + " frosted=" + frosted
-                            + " focused=" + focused + " ratio=" + plainContrast,
-                            plainContrast >= GlassContrastMath.MIN_CONTRAST);
-                    if (opacity == 65) {
-                        assertTrue("Default 65% plain should target >=7.0, got " + plainContrast,
-                                plainContrast >= GlassContrastMath.TARGET_CONTRAST);
-                    }
+    public void surfacesUseTheApprovedNeutralCharcoal() {
+        assertEquals(0xFF131417, GlassContrastMath.PANEL_ARGB);
+        assertEquals(0xFF1B1D21, GlassContrastMath.FOCUSED_ARGB);
+        int card = GlassContrastMath.cardFill(true, 65);
+        assertEquals(0x17191D, card & 0xFFFFFF);
+        assertEquals(0.85f, (card >>> 24) / 255f, 0.005f);
+    }
 
-                    // Every console platform glow color (45% focused, 30% neighbors)
-                    float reqGlow = focused ? 0.45f : 0.30f;
-                    for (ConsolePlatform p : ConsolePlatform.values()) {
-                        GlassContrastMath.Tuning t = GlassContrastMath.computeSurfaceTuning(
-                                frosted, opacity, focused, p.glowColor, reqGlow);
-                        float ratio = GlassContrastMath.worstCaseContrastWithWhite(t, p.glowColor);
-                        assertTrue("Console " + p.id + " opacity=" + opacity + " frosted=" + frosted
-                                + " focused=" + focused + " ratio=" + ratio,
-                                ratio >= GlassContrastMath.MIN_CONTRAST);
-                    }
-                }
-            }
+    @Test
+    public void matteModeMakesCardsSolid() {
+        for (int opacity : new int[]{0, 65, 100}) {
+            assertEquals(0xFF17191D, GlassContrastMath.cardFill(false, opacity));
         }
     }
 
     @Test
-    public void matteFallbackDisablesLightAndHalvesConsoleGlow() {
-        GlassContrastMath.Tuning off = GlassContrastMath.computeSurfaceTuning(
-                false, 65, false, ConsolePlatform.SNES.glowColor, 0.30f);
-        assertEquals(0f, off.lightAlpha, 0.0001f);
-        assertEquals(0f, off.sheenAlpha, 0.0001f);
-        assertEquals(0f, off.topEdgeAlpha, 0.0001f);
-        assertEquals(1.0f, off.charcoalAlpha, 0.0001f);
-        assertEquals(0.15f, off.effectiveGlowAlpha, 0.001f);
+    public void surfaceOpacityStillChangesCards() {
+        assertTrue(GlassContrastMath.cardFill(true, 0) >>> 24 < GlassContrastMath.cardFill(true, 65) >>> 24);
+        assertTrue(GlassContrastMath.cardFill(true, 65) >>> 24 < GlassContrastMath.cardFill(true, 100) >>> 24);
+    }
 
-        GlassContrastMath.Tuning onNormal = GlassContrastMath.computeSurfaceTuning(
-                true, 65, false, ConsolePlatform.SNES.glowColor, 0.30f);
-        GlassContrastMath.Tuning onFocused = GlassContrastMath.computeSurfaceTuning(
-                true, 65, true, ConsolePlatform.SNES.glowColor, 0.45f);
-        assertEquals(0f, onNormal.topEdgeAlpha, 0.0001f);
-        assertEquals(0f, onFocused.topEdgeAlpha, 0.0001f);
-        assertEquals(0.10f, onNormal.sheenAlpha, 0.0001f);
-        assertTrue(onFocused.lightAlpha > onNormal.lightAlpha);
-        assertTrue(onFocused.effectiveGlowAlpha > onNormal.effectiveGlowAlpha);
+    @Test
+    public void whiteLabelsStayReadableAtEveryOpacity() {
+        assertTrue(GlassContrastMath.contrastWithWhite(GlassContrastMath.PANEL_ARGB) >= GlassContrastMath.MIN_CONTRAST);
+        assertTrue(GlassContrastMath.contrastWithWhite(GlassContrastMath.FOCUSED_ARGB) >= GlassContrastMath.MIN_CONTRAST);
+        int brightBackdrop = 0xFFC7C7C7; // Brighter than any backdrop behind the dark overlay
+        for (int opacity = 0; opacity <= 100; opacity++) {
+            int fill = GlassContrastMath.cardFill(true, opacity);
+            int seen = GlassContrastMath.compositeOver(fill, (fill >>> 24) / 255f, brightBackdrop);
+            float ratio = GlassContrastMath.contrastWithWhite(seen);
+            assertTrue("opacity=" + opacity + " ratio=" + ratio, ratio >= GlassContrastMath.MIN_CONTRAST);
+        }
     }
 }

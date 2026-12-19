@@ -9,11 +9,14 @@ import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 import android.view.View;
 
+import com.crispy.launcher.media.GlassContrastMath;
+
 import java.lang.ref.WeakReference;
 
 /**
  * Stateful shared glass Drawable used by buttons, filter pills, header buttons, menu rows,
- * panels, and card frames. Zero allocations inside draw().
+ * panels, and card frames. Controls are plain text and icons until focused: only the focused
+ * one gets a box. Panels are fully solid so nothing shows through a menu.
  */
 public final class CrispyGlassDrawable extends Drawable implements GlassLightSource.Listener {
 
@@ -33,11 +36,9 @@ public final class CrispyGlassDrawable extends Drawable implements GlassLightSou
     private final float focusStrokePx;
     private final CrispyGlassSurface.GlassScratch scratch = new CrispyGlassSurface.GlassScratch();
     private final RectF drawRect = new RectF();
-    private final int[] windowLoc = new int[2];
 
     private WeakReference<View> hostViewRef;
     private boolean focused = false;
-    private boolean selected = false;
 
     public CrispyGlassDrawable(
             Role role,
@@ -81,16 +82,13 @@ public final class CrispyGlassDrawable extends Drawable implements GlassLightSou
     @Override
     protected boolean onStateChange(int[] state) {
         boolean nextFocus = false;
-        boolean nextSelect = false;
         if (state != null) {
             for (int st : state) {
                 if (st == android.R.attr.state_focused) nextFocus = true;
-                else if (st == android.R.attr.state_selected) nextSelect = true;
             }
         }
-        if (nextFocus != focused || nextSelect != selected) {
+        if (nextFocus != focused) {
             focused = nextFocus;
-            selected = nextSelect;
             invalidateSelf();
             return true;
         }
@@ -102,55 +100,28 @@ public final class CrispyGlassDrawable extends Drawable implements GlassLightSou
         Rect bounds = getBounds();
         if (bounds.isEmpty()) return;
 
-        // Unselected & unfocused pills / menu rows stay transparent so only active controls read as glass.
-        if ((role == Role.FILTER_PILL && !focused && !selected)
-                || (role == Role.MENU_ROW && !focused)) {
-            return;
-        }
+        if (isStateful() && !focused) return;
 
         drawRect.set(bounds);
-        float screenLeft = drawRect.left;
-        float screenTop = drawRect.top;
-        View host = hostViewRef != null ? hostViewRef.get() : null;
-        if (host != null) {
-            host.getLocationInWindow(windowLoc);
-            screenLeft = windowLoc[0] + drawRect.left;
-            screenTop = windowLoc[1] + drawRect.top;
-        }
-
         boolean oval = (role == Role.HEADER_BUTTON);
         float radius = cornerRadiusPx;
         if (role == Role.FILTER_PILL) {
             radius = Math.min(drawRect.width(), drawRect.height()) * 0.5f;
         }
 
-        boolean drawFocus = isStateful() && focused;
-        boolean frosted = lightSource == null || lightSource.isFrostedEnabled();
-        int opacity = lightSource != null ? lightSource.getSurfaceOpacityPct() : 65;
-        int fallback = lightSource != null ? lightSource.getFallbackColor() : 0xFF1F2735;
+        int fill;
+        if (isStateful()) {
+            fill = GlassContrastMath.FOCUSED_ARGB;
+        } else if (role == Role.PANEL) {
+            fill = GlassContrastMath.PANEL_ARGB;
+        } else {
+            fill = GlassContrastMath.cardFill(
+                    lightSource == null || lightSource.isFrostedEnabled(),
+                    lightSource != null ? lightSource.getSurfaceOpacityPct() : 65);
+        }
 
-        CrispyGlassSurface.drawGlassRect(
-                canvas,
-                drawRect,
-                screenLeft,
-                screenTop,
-                radius,
-                dp,
-                oval,
-                lightSource,
-                frosted,
-                opacity,
-                fallback,
-                drawFocus,
-                0, // never add console glow on buttons/pills/panels
-                0f,
-                drawRect.centerX(),
-                drawRect.centerY(),
-                1f,
-                drawFocus,
-                focusStrokePx,
-                scratch
-        );
+        CrispyGlassSurface.drawGlassRect(canvas, drawRect, radius, dp, oval, fill, 1f,
+                isStateful(), focusStrokePx, scratch);
     }
 
     @Override

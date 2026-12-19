@@ -138,12 +138,9 @@ public final class CrispyHomeController {
         ImageView backdropImageBack = activity.findViewById(R.id.crispy_backdrop_image_back);
         ImageView backdropImageFront = activity.findViewById(R.id.crispy_backdrop_image);
         backdropHelper = new CrossfadeBackdropHelper(backdropImageBack, backdropImageFront);
-        backdropHelper.setGlassLightSource(glassLightSource);
         backdropLayers = new View[]{backdropTint, backdropImageBack, backdropImageFront, backdropOverlayView};
         lightRibbon = activity.findViewById(R.id.crispy_light_ribbon);
         lightRibbon.setFailureListener(this::onRibbonFailed);
-        android.util.DisplayMetrics dm = activity.getResources().getDisplayMetrics();
-        glassLightSource.setScreenSize(dm.widthPixels, dm.heightPixels);
         glassLightSource.updateSettings(settingsStore);
         applyOverlayProfile();
         mainContent = activity.findViewById(R.id.crispy_content);
@@ -1196,7 +1193,6 @@ public final class CrispyHomeController {
         backdropAnimator.addUpdateListener(anim -> {
             currentBackdropColor = (int) anim.getAnimatedValue();
             backdropTint.setBackgroundColor(currentBackdropColor);
-            glassLightSource.setFallbackColor(currentBackdropColor);
         });
         backdropAnimator.start();
     }

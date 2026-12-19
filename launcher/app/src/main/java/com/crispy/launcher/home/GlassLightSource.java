@@ -1,7 +1,5 @@
 package com.crispy.launcher.home;
 
-import android.graphics.Bitmap;
-
 import com.crispy.launcher.settings.SettingsPrefsStore;
 
 import java.lang.ref.WeakReference;
@@ -10,10 +8,8 @@ import java.util.Iterator;
 import java.util.List;
 
 /**
- * Shared per-screen light source backing CrispyGlassSurface, CrispyGlassDrawable,
- * and TaperedCarouselView.
- * Holds the pre-overlay blurred backdrop light bitmaps (prev/curr + crossfade progress),
- * fallback tint color when no backdrop art exists, and live glass preferences.
+ * Live glass preferences (Frosted glass toggle and Surface opacity) shared by every
+ * CrispyGlassDrawable and the carousel on a screen, which redraw when they change.
  */
 public final class GlassLightSource {
 
@@ -21,12 +17,6 @@ public final class GlassLightSource {
         void onGlassLightChanged();
     }
 
-    private Bitmap prevLight;
-    private Bitmap currLight;
-    private float crossfadeProgress = 1f;
-    private int fallbackColor = 0xFF1F2735;
-    private int screenWidth = 1920;
-    private int screenHeight = 1080;
     private boolean frostedEnabled = true;
     private int surfaceOpacityPct = 65;
 
@@ -50,22 +40,6 @@ public final class GlassLightSource {
         }
     }
 
-    public void setScreenSize(int width, int height) {
-        if (width <= 0 || height <= 0) return;
-        if (this.screenWidth == width && this.screenHeight == height) return;
-        this.screenWidth = width;
-        this.screenHeight = height;
-        notifyListeners();
-    }
-
-    public int getScreenWidth() {
-        return screenWidth;
-    }
-
-    public int getScreenHeight() {
-        return screenHeight;
-    }
-
     public void updateSettings(SettingsPrefsStore settings) {
         if (settings == null) return;
         boolean frosted = settings.isFrostedGlassEnabled();
@@ -82,54 +56,6 @@ public final class GlassLightSource {
 
     public int getSurfaceOpacityPct() {
         return surfaceOpacityPct;
-    }
-
-    public void setBackdropLight(Bitmap prev, Bitmap curr, float progress) {
-        this.prevLight = (prev != null && !prev.isRecycled()) ? prev : null;
-        this.currLight = (curr != null && !curr.isRecycled()) ? curr : null;
-        this.crossfadeProgress = Math.max(0f, Math.min(1f, progress));
-        notifyListeners();
-    }
-
-    public void setCrossfadeProgress(float progress) {
-        float clamped = Math.max(0f, Math.min(1f, progress));
-        if (Math.abs(this.crossfadeProgress - clamped) < 0.005f) return;
-        this.crossfadeProgress = clamped;
-        if (clamped >= 0.999f) {
-            this.prevLight = null;
-        }
-        notifyListeners();
-    }
-
-    public void clearBackdropLight() {
-        if (prevLight == null && currLight == null) return;
-        prevLight = null;
-        currLight = null;
-        crossfadeProgress = 1f;
-        notifyListeners();
-    }
-
-    public void setFallbackColor(int argb) {
-        int opaque = 0xFF000000 | (argb & 0x00FFFFFF);
-        if (this.fallbackColor == opaque) return;
-        this.fallbackColor = opaque;
-        notifyListeners();
-    }
-
-    public Bitmap getPrevLight() {
-        return (prevLight != null && !prevLight.isRecycled()) ? prevLight : null;
-    }
-
-    public Bitmap getCurrLight() {
-        return (currLight != null && !currLight.isRecycled()) ? currLight : null;
-    }
-
-    public float getCrossfadeProgress() {
-        return crossfadeProgress;
-    }
-
-    public int getFallbackColor() {
-        return fallbackColor;
     }
 
     private void notifyListeners() {

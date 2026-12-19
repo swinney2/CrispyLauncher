@@ -94,8 +94,6 @@ public final class CrispySettingsActivity extends Activity {
 
         settingsStore = new SettingsPrefsStore(this);
         appPrefs = new AppPrefsStore(this);
-        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
-        glassLightSource.setScreenSize(dm.widthPixels, dm.heightPixels);
         glassLightSource.updateSettings(settingsStore);
 
         buildRootUi();
