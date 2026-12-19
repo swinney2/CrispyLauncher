@@ -56,6 +56,7 @@ public class GlassContrastMathTest {
                 false, 65, false, ConsolePlatform.SNES.glowColor, 0.30f);
         assertEquals(0f, off.lightAlpha, 0.0001f);
         assertEquals(0f, off.sheenAlpha, 0.0001f);
+        assertEquals(0f, off.topEdgeAlpha, 0.0001f);
         assertEquals(1.0f, off.charcoalAlpha, 0.0001f);
         assertEquals(0.15f, off.effectiveGlowAlpha, 0.001f);
 
@@ -63,6 +64,9 @@ public class GlassContrastMathTest {
                 true, 65, false, ConsolePlatform.SNES.glowColor, 0.30f);
         GlassContrastMath.Tuning onFocused = GlassContrastMath.computeSurfaceTuning(
                 true, 65, true, ConsolePlatform.SNES.glowColor, 0.45f);
+        assertEquals(0f, onNormal.topEdgeAlpha, 0.0001f);
+        assertEquals(0f, onFocused.topEdgeAlpha, 0.0001f);
+        assertEquals(0.10f, onNormal.sheenAlpha, 0.0001f);
         assertTrue(onFocused.lightAlpha > onNormal.lightAlpha);
         assertTrue(onFocused.effectiveGlowAlpha > onNormal.effectiveGlowAlpha);
     }

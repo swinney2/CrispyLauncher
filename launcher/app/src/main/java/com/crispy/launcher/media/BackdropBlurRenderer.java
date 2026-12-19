@@ -411,10 +411,10 @@ public final class BackdropBlurRenderer {
             int row = y * dstW;
             for (int x = 0; x < dstW; x++) {
                 int i = row + x;
-                // Gentle lift for rich glass lighting, then hue-preserving peak cap
-                float rr = r[i] * 1.15f;
-                float gg = g[i] * 1.15f;
-                float bb = b[i] * 1.15f;
+                // Gentle lift for rich glossy glass lighting, then hue-preserving peak cap
+                float rr = r[i] * 1.22f;
+                float gg = g[i] * 1.22f;
+                float bb = b[i] * 1.22f;
                 float maxC = Math.max(rr, Math.max(gg, bb));
                 if (maxC > cap) {
                     float scale = cap / maxC;

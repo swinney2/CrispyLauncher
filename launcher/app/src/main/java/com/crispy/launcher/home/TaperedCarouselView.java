@@ -291,9 +291,37 @@ public final class TaperedCarouselView extends View {
         float centerW = CarouselMath.computeCenterCardWidth(availW, cardGap, focusStrokeWidth * 2f);
         float centerH = Math.min(144f * dp, Math.max(108f * dp, centerW * CARD_ASPECT_HEIGHT_RATIO));
         float centerY = getPaddingTop() + focusStrokeWidth + centerH * 0.5f;
+        float glowModeScale = effFrosted ? 1.0f : 0.5f;
 
-        // Draw outer slots first (-3, +3, -2, +2, -1, +1), then center slot (0) on top.
+        // Pass 1: Draw wider, fainter console glow halos behind ALL cards so color spills past edges
+        // and moves smoothly with the cards during scrolling.
         int[] drawOrder = {-3, 3, -2, 2, -1, 1, 0};
+        for (int slot : drawOrder) {
+            int itemIdx = CarouselMath.resolveSlotIndex(selectedIndex, slot, items.size());
+            if (itemIdx < 0) continue;
+            HomeItem item = items.get(itemIdx);
+            if (item.kind != HomeItem.Kind.CONSOLE || item.consoleGlowColor == 0
+                    || (item.artworkBitmap != null && !item.artworkBitmap.isRecycled())) {
+                continue;
+            }
+            float visualPos = slot + slideOffset;
+            float absDist = Math.abs(visualPos);
+            float glassFade = CarouselMath.glassFadeForDistance(absDist);
+            if (glassFade <= 0.01f) continue;
+
+            float scale = CarouselMath.scaleForDistance(absDist);
+            float w = centerW * scale;
+            float h = centerH * scale;
+            float cx = centerX + CarouselMath.centerOffsetX(visualPos, centerW, cardGap);
+            cardRect.set(cx - w * 0.5f, centerY - h * 0.5f, cx + w * 0.5f, centerY + h * 0.5f);
+            float iconCenterY = computeIconCenterY(item, cardRect, scale);
+            float spillAlpha = (slot == 0 ? 0.24f : 0.14f) * glassFade * glowModeScale;
+            CrispyGlassSurface.drawConsoleSpillGlow(
+                    canvas, cx, iconCenterY, w * 1.48f, h * 1.70f, dp,
+                    item.consoleGlowColor, spillAlpha, glassScratch);
+        }
+
+        // Pass 2: Draw outer cards first (-3, +3, -2, +2, -1, +1), then center card (0) on top.
         for (int slot : drawOrder) {
             int itemIdx = CarouselMath.resolveSlotIndex(selectedIndex, slot, items.size());
             if (itemIdx < 0) continue;
@@ -317,7 +345,7 @@ public final class TaperedCarouselView extends View {
             HomeItem item = items.get(itemIdx);
 
             if (item.artworkBitmap != null && !item.artworkBitmap.isRecycled()) {
-                // Sharp artwork cards get the same cached shadow with NO glass over the artwork.
+                // Sharp artwork cards keep their clean rounded crop with the wider, fainter shadow.
                 CrispyGlassSurface.drawShadowOnly(canvas, cardRect, r, dp, artFade, false, glassScratch);
                 drawArtworkCardContent(canvas, item, cardRect, r, scale, artFade);
             } else {
@@ -325,6 +353,34 @@ public final class TaperedCarouselView extends View {
                 float iconCenterY = computeIconCenterY(item, cardRect, scale);
                 int glowColor = item.kind == HomeItem.Kind.CONSOLE ? item.consoleGlowColor : 0;
                 float reqGlowAlpha = isCenterSlot ? 0.45f : 0.30f;
+
+                // Resolve facing-edge tints spilled from left/right neighbor console cards.
+                int leftGlowColor = 0;
+                float leftGlowAlpha = 0f;
+                int leftIdx = CarouselMath.resolveSlotIndex(selectedIndex, slot - 1, items.size());
+                if (leftIdx >= 0) {
+                    HomeItem leftItem = items.get(leftIdx);
+                    if (leftItem.kind == HomeItem.Kind.CONSOLE && leftItem.consoleGlowColor != 0) {
+                        float leftDist = Math.abs((slot - 1) + slideOffset);
+                        float leftFade = CarouselMath.glassFadeForDistance(leftDist);
+                        leftGlowColor = leftItem.consoleGlowColor;
+                        leftGlowAlpha = ((slot - 1) == 0 ? 0.24f : 0.13f)
+                                * Math.min(leftFade, glassFade) * glowModeScale;
+                    }
+                }
+                int rightGlowColor = 0;
+                float rightGlowAlpha = 0f;
+                int rightIdx = CarouselMath.resolveSlotIndex(selectedIndex, slot + 1, items.size());
+                if (rightIdx >= 0) {
+                    HomeItem rightItem = items.get(rightIdx);
+                    if (rightItem.kind == HomeItem.Kind.CONSOLE && rightItem.consoleGlowColor != 0) {
+                        float rightDist = Math.abs((slot + 1) + slideOffset);
+                        float rightFade = CarouselMath.glassFadeForDistance(rightDist);
+                        rightGlowColor = rightItem.consoleGlowColor;
+                        rightGlowAlpha = ((slot + 1) == 0 ? 0.24f : 0.13f)
+                                * Math.min(rightFade, glassFade) * glowModeScale;
+                    }
+                }
 
                 CrispyGlassSurface.drawGlassRect(
                         canvas,
@@ -344,6 +400,11 @@ public final class TaperedCarouselView extends View {
                         cardRect.centerX(),
                         iconCenterY,
                         glassFade,
+                        true, // soft ~12dp feathered edges on carousel glass cards
+                        leftGlowColor,
+                        leftGlowAlpha,
+                        rightGlowColor,
+                        rightGlowAlpha,
                         false,
                         focusStrokeWidth,
                         glassScratch
@@ -356,6 +417,7 @@ public final class TaperedCarouselView extends View {
                 }
             }
 
+            // Only the focused center card gets the crisp opaque white outline.
             if (isFocusedCard) {
                 focusStrokePaint.setAlpha(255);
                 canvas.drawRoundRect(cardRect, r, r, focusStrokePaint);
