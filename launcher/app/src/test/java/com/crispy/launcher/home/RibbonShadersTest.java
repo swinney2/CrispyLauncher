@@ -19,13 +19,14 @@ public class RibbonShadersTest {
         if (!Files.exists(file)) file = Paths.get("app").resolve(file);
         String source = new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
         String head = source.substring(0, source.indexOf("void main(){"));
-        String tone = source.substring(source.indexOf(" vec3 z=vec3("), source.indexOf(" float t=floor("));
+        String tone = source.substring(source.indexOf(" vec3 z=vec3("), source.indexOf("z=pow("));
         String dither = source.substring(source.indexOf(" float t=floor("));
 
         String light = RibbonShaders.lightPass(source);
         assertTrue(light.startsWith(head) && light.contains("o=vec4(light(u),1)"));
         String toned = RibbonShaders.tonePass(source);
         assertTrue(toned.startsWith(head) && toned.contains(tone));
+        assertTrue(toned.contains("z=pow(clamp(z,0.,1.)"));
         String plain = RibbonShaders.plainPass(source);
         assertTrue(plain.startsWith(head) && plain.endsWith(dither));
 

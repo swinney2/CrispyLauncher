@@ -33,16 +33,16 @@ vec3 hue(float q){float n=floor(q+.5),w=0.;vec3 c=vec3(0);
  c/=w;c*=mix(1.,.2/max(dot(c,Y),.03),.4);c=max(vec3(0),mix(vec3(dot(c,Y)),c,CO*1.15));
  // short rows don't loop, so the light fades out past the ends
  return uWrap>.5?c:c*smoothstep(1.5,.4,max(-q,q-(uCount-1.)));}
-vec3 light(vec2 u){float PL=uRowY-.01,d=(u.x-.5)*100.,s=slot(d),q=uLight+s;
- float y=u.y-PL-WA*(.075*sin(q*wave(3.)+uSway*.22)+.03*sin(q*wave(5.)-uSway*.31));
+vec3 light(vec2 u){float n=H/.14,PL=uRowY,d=(u.x-.5)*100.,s=d/18.6,q=uLight+s;
+ float y=u.y-PL-WA*n*(.075*sin(q*wave(3.)+uSway*.22)+.03*sin(q*wave(5.)-uSway*.31));
  float live=1.+DR*(.28*sin(q*wave(4.)+uTime*.5)+.2*sin(q*wave(7.)-uTime*.37+y*7.));
  float h=H*.5*(1.+DR*.14*sin(q*wave(5.)+uTime*.43)),p=mix(9.,1.7,SO);
- float v=exp(-pow(abs(y)/h,p)*.9)+.08*SO*exp(-abs(y)/(h+.05));
- vec2 f=vec2(d/SW,y*100./13.);float spot=SP*1.4*exp(-dot(f,f));
- vec3 c=hue(q)*BR*1.5*max(.1,live)*mix(1.,SI,smoothstep(.3,2.3,abs(s)*15./SW))*(v+spot*(.4+.6*v));
+ float v=exp(-pow(abs(y)/h,p)*.9)+.08*SO*exp(-abs(y)/(h+.05*n));
+ vec2 f=vec2(d/SW,y*100./13./n);float spot=SP*1.4*exp(-dot(f,f));
+ vec3 c=hue(uLight+slot(d))*BR*1.5*max(.1,live)*mix(1.,SI,smoothstep(.3,2.3,abs(s)*15./SW))*(v+spot*(.4+.6*v));
  vec2 g=u-vec2(.5,-.35);float an=g.x/g.y,up=smoothstep(PL+.02,-.3,u.y);
  float ray=.55+.25*sin(an*23.+uTime*.11)+.2*sin(an*61.-uTime*.17);
- return c+hue(uLight+slot(an*(PL+.35)*100.)*.9)*BM*BR*.5*up*ray*(1.-smoothstep(.25,1.1,abs(an)))*smoothstep(-.35,PL,u.y);}
+ return c+hue(uLight+slot(an*(PL+.35)*90.))*BM*BR*.5*up*ray*(1.-smoothstep(.25,1.1,abs(an)))*smoothstep(-.35,PL,u.y);}
 vec3 tone(vec3 c){float m=max(c.r,max(c.g,c.b))+1e-4;return mix(c*(1.-exp(-m))/m,1.-exp(-c),.35);}
 float tap(vec2 cell,vec2 p,float l){if(abs(p.x)>.5||abs(p.y)>.5)return 0.;return textureLod(uAtlas,(cell+p+.5)/4.,l).r;}
 
@@ -50,6 +50,7 @@ void main(){
  vec2 u=gl_FragCoord.xy/uRes;u.y=1.-u.y;
  float d=(u.x-.5)*100.,yy=(u.y-uRowY)*100.*uRes.y/uRes.x;
  vec3 c=light(u);
+ vec3 ink=vec3(0);float coverage=0.;
  float n=floor(uPos+slot(d)+.5),s=n-uPos,a=abs(s);
  if(a<3.&&(uWrap>.5||(n>=0.&&n<uCount))){
   int i=min(3,int(a));float f=min(1.,a-float(i)),k=mix(uK[i],uK[i+1],f),cx=sign(s)*mix(uX[i],uX[i+1],f);
@@ -62,10 +63,10 @@ void main(){
    vec3 L=hue(uLight+slot(d));L/=max(L.r,max(L.g,L.b))+1e-3;
    c+=L*gw*AU*.88*fade;
    // the lines themselves, lit by the light behind them
-   vec3 ink=(L*2.1+.38+c*.8)*(1.+.5*max(0.,1.-a));
-   c=mix(c,ink,tap(cell,p,-.6)*fade);
+   ink=tone((L*2.1+.38+c*.8)*(1.+.5*max(0.,1.-a)));
+   coverage=tap(cell,p,-.6)*fade;
   }}
- vec3 z=vec3(.0022,.0025,.0035)+tone(c);z=pow(clamp(z,0.,1.),vec3(1./2.2));
+ vec3 z=vec3(.0022,.0025,.0035)+tone(c);z=pow(clamp(mix(z,ink,coverage),0.,1.),vec3(1./2.2));
  float t=floor(fract(uTime)*61.);
  z+=(hash(gl_FragCoord.xy+t)-hash(gl_FragCoord.yx+117.+t))/255.;
  o=vec4(z,1);

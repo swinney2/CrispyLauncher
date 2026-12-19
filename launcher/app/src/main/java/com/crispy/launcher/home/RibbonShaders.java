@@ -9,6 +9,7 @@ final class RibbonShaders {
     private static final String LIGHT_MAP = "uniform highp sampler2D uLightMap;\n";
     /** The end of main(): tone and gamma, then the dither. */
     private static final String FINISH = " vec3 z=vec3(";
+    private static final String OUTPUT_GAMMA = "z=pow(";
     private static final String DITHER = " float t=floor(";
 
     private RibbonShaders() {}
@@ -21,7 +22,8 @@ final class RibbonShaders {
     /** Light map to finished color without dither, still at the small size. */
     static String tonePass(String source) {
         return head(source) + LIGHT_MAP + MAIN + READ_LIGHT + "\n"
-                + source.substring(indexOf(source, FINISH), indexOf(source, DITHER)) + " o=vec4(z,1);}";
+                + source.substring(indexOf(source, FINISH), indexOf(source, OUTPUT_GAMMA))
+                + "z=pow(clamp(z,0.,1.),vec3(1./2.2));o=vec4(z,1);}";
     }
 
     /** Pixels without icons: the finished color plus the shader's own dither. */

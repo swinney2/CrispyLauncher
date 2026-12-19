@@ -142,12 +142,19 @@ public final class CrispyHomeController {
         btnWifi = activity.findViewById(R.id.crispy_btn_wifi);
         btnSettings = activity.findViewById(R.id.crispy_btn_settings);
         heroTitle = activity.findViewById(R.id.crispy_hero_title);
+        heroSubtitle = activity.findViewById(R.id.crispy_hero_subtitle);
+        rowSwitcher = activity.findViewById(R.id.crispy_row_switcher);
         mainContent.addOnLayoutChangeListener((view, left, top, right, bottom,
                 oldLeft, oldTop, oldRight, oldBottom) -> {
             if (right - left != oldRight - oldLeft) updateHeroTitleSize();
         });
-        heroSubtitle = activity.findViewById(R.id.crispy_hero_subtitle);
-        rowSwitcher = activity.findViewById(R.id.crispy_row_switcher);
+        rowSwitcher.addOnLayoutChangeListener((view, left, top, right, bottom,
+                oldLeft, oldTop, oldRight, oldBottom) -> {
+            // The mockup centers the tab text at 34.3% of viewport width on a 16:9 canvas.
+            float targetCenter = mainContent.getHeight() * (34.3f / 56.25f);
+            float layoutCenter = ((View) view.getParent()).getTop() + (top + bottom) * 0.5f;
+            view.setTranslationY(targetCenter - layoutCenter);
+        });
         carousel = activity.findViewById(R.id.crispy_carousel);
         carousel.setGlassLightSource(glassLightSource);
         CrispyGlassSurface.applyHeaderButton(btnSearch, activity, settingsStore, glassLightSource);
@@ -729,7 +736,7 @@ public final class CrispyHomeController {
 
         int padH = Math.round(12f * dp);
         int padV = Math.round(6f * dp);
-        int dotMargin = Math.round(6f * dp);
+        int tabGap = Math.round(20f * dp);
 
         List<HomeRow> visibleRows = settingsStore.getVisibleRows();
         HomeRow[] rows = visibleRows.toArray(new HomeRow[0]);
@@ -746,7 +753,7 @@ public final class CrispyHomeController {
             tab.setFocusableInTouchMode(true);
             LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            if (i > 0) tlp.leftMargin = dotMargin * 2;
+            if (i > 0) tlp.setMarginStart(tabGap);
 
             tab.setOnFocusChangeListener((v, hasFocus) -> {
                 if (hasFocus && activeRow != row) {
