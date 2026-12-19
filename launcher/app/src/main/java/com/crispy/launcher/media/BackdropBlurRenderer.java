@@ -10,14 +10,18 @@ import android.os.SystemClock;
 import android.util.Log;
 import android.util.LruCache;
 
+import java.util.Collections;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Single cached downsampled atmospheric backdrop renderer:
- * - Downsamples cropped 16:9 art to 320x180 off the UI thread.
+ * Renders finished full-screen backdrop pictures off the UI thread:
+ * - Downsamples cropped 16:9 art to 320x180.
  * - Latest-only coalescing queue skips stale slider requests when holding Left/Right.
  * - Cache-hit and render callbacks both post via MAIN (never synchronous recursion).
  * - Pipeline (0..1 float RGB):
@@ -26,7 +30,7 @@ import java.util.concurrent.atomic.AtomicLong;
  *   3. Gaussian blur -> saturation -> brightness -> shadow deepen.
  *   4. Bloom from half-blur copy -> smoothstep cutoff -> spread blur -> saturation -> bloom -> screen blend.
  *   5. Optional console tint blend (Home > Games console tiles).
- *   6. Ordered 4x4 Bayer dithering to 8-bit ARGB_8888 before upscaling.
+ *   6. BackdropComposer: enlarge, dark overlay, noise, and the only rounding to 8 bits.
  */
 public final class BackdropBlurRenderer {
 
@@ -37,15 +41,24 @@ public final class BackdropBlurRenderer {
     private static final class RenderRequest {
         final long token;
         final String key;
+        final String filterKey;
         final Bitmap source;
         final BackdropParams params;
+        final BackdropOverlay.Profile profile;
+        final int width;
+        final int height;
         final Callback callback;
 
-        RenderRequest(long token, String key, Bitmap source, BackdropParams params, Callback callback) {
+        RenderRequest(long token, String key, String filterKey, Bitmap source, BackdropParams params,
+                      BackdropOverlay.Profile profile, int width, int height, Callback callback) {
             this.token = token;
             this.key = key;
+            this.filterKey = filterKey;
             this.source = source;
             this.params = params;
+            this.profile = profile;
+            this.width = width;
+            this.height = height;
             this.callback = callback;
         }
     }
@@ -55,27 +68,31 @@ public final class BackdropBlurRenderer {
     private static final int SAMPLE_H = 180;
     private static final float GRAYSCALE_CHROMA_THRESHOLD = 0.06f;
 
-    private static final float[][] BAYER_4X4 = {
-            {0f / 16f, 8f / 16f, 2f / 16f, 10f / 16f},
-            {12f / 16f, 4f / 16f, 14f / 16f, 6f / 16f},
-            {3f / 16f, 11f / 16f, 1f / 16f, 9f / 16f},
-            {15f / 16f, 7f / 16f, 13f / 16f, 5f / 16f}
-    };
+    /** Rows composed at a time, so a render needs no full-screen array. */
+    private static final int STRIP_ROWS = 60;
+
+    /** Finished full-screen pictures. They are large (8 MB at 1080p), so only the latest few stay. */
+    private static final int FINISHED_COUNT = 3;
+    /** Small filtered pictures, from which a finished one is quick to remake. */
+    private static final int FILTERED_COUNT = 12;
 
     private static final class AndroidState {
         static final Handler MAIN = new Handler(Looper.getMainLooper());
-        static final LruCache<String, Bitmap> CACHE = new LruCache<String, Bitmap>(10 * 1024) {
-            @Override
-            protected int sizeOf(String key, Bitmap value) {
-                return Math.max(1, value.getByteCount() / 1024);
-            }
-        };
+        static final LruCache<String, Bitmap> FINISHED = new LruCache<>(FINISHED_COUNT);
+        static final LruCache<String, BackdropComposer.Image> FILTERED = new LruCache<>(FILTERED_COUNT);
+        /** Worker thread only. */
+        static String maskKey = "";
+        static float[] mask;
     }
 
     private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "CrispyBackdrop");
         return t;
     });
+    /** Leaves one of the TV's four cores free for the interface. */
+    private static final int COMPOSER_THREADS = 3;
+    private static final ExecutorService COMPOSERS = Executors.newFixedThreadPool(COMPOSER_THREADS,
+            r -> new Thread(r, "CrispyBackdropRows"));
     private static final Object LOCK = new Object();
     private static final AtomicLong SEQ = new AtomicLong(0L);
     private static final AtomicBoolean WORKER_RUNNING = new AtomicBoolean(false);
@@ -83,38 +100,41 @@ public final class BackdropBlurRenderer {
 
     private BackdropBlurRenderer() {}
 
-    public static String cacheKey(String uri, Bitmap source, BackdropParams params) {
-        String id = uri != null ? uri : (source != null ? String.valueOf(System.identityHashCode(source)) : "none");
-        BackdropParams p = params != null ? params : BackdropParams.fromLook(BackdropLook.CINEMATIC, 0, 0f);
-        return id + "|" + p.filterCacheKey();
+    /** Identifies a finished picture; a null source means the plain params.tintColor. */
+    public static String cacheKey(String uri, Bitmap source, BackdropParams params, BackdropOverlay.Profile profile) {
+        return filterKey(uri, source, params) + "|" + maskKey(params, profile);
     }
 
-    public static void render(String uri, Bitmap source, BackdropParams params, Callback callback) {
-        if (source == null || source.isRecycled() || callback == null) return;
-        final BackdropParams safeParams = params != null
-                ? params
-                : BackdropParams.fromLook(BackdropLook.CINEMATIC, 0, 0f);
-        final String key = cacheKey(uri, source, safeParams);
+    private static String filterKey(String uri, Bitmap source, BackdropParams params) {
+        if (source == null) return "plain" + Integer.toHexString(params.tintColor);
+        String id = uri != null ? uri : String.valueOf(System.identityHashCode(source));
+        return id + "|" + params.filterCacheKey();
+    }
+
+    private static String maskKey(BackdropParams params, BackdropOverlay.Profile profile) {
+        return profile.name() + "|" + params.overlayCacheKey();
+    }
+
+    /** Renders width x height pixels from the artwork, or from params.tintColor when source is null. */
+    public static void render(String uri, Bitmap source, BackdropParams params, BackdropOverlay.Profile profile,
+                              int width, int height, Callback callback) {
+        final String key = cacheKey(uri, source, params, profile);
         final long token = SEQ.incrementAndGet();
+        final RenderRequest request = new RenderRequest(token, key, filterKey(uri, source, params), source, params,
+                profile, width, height, callback);
 
-        Bitmap cached = AndroidState.CACHE.get(key);
-        if (cached != null && !cached.isRecycled()) {
-            final Bitmap hit = cached;
-            synchronized (LOCK) {
-                pendingRequest = null;
-            }
-            AndroidState.MAIN.post(() -> {
-                if (token == SEQ.get() && !hit.isRecycled()) {
-                    callback.onReady(key, hit);
-                }
-            });
-            return;
-        }
-
+        Bitmap cached = AndroidState.FINISHED.get(key);
         synchronized (LOCK) {
-            pendingRequest = new RenderRequest(token, key, source, safeParams, callback);
+            pendingRequest = cached == null ? request : null;
         }
-        scheduleWorker();
+        if (cached != null) deliver(request, cached);
+        else scheduleWorker();
+    }
+
+    private static void deliver(RenderRequest request, Bitmap picture) {
+        AndroidState.MAIN.post(() -> {
+            if (request.token == SEQ.get()) request.callback.onReady(request.key, picture);
+        });
     }
 
     private static void scheduleWorker() {
@@ -133,49 +153,18 @@ public final class BackdropBlurRenderer {
                     }
                     // Skip stale requests immediately
                     if (req.token != SEQ.get()) continue;
-                    if (req.source.isRecycled()) continue;
-
-                    Bitmap cached = AndroidState.CACHE.get(req.key);
-                    if (cached != null && !cached.isRecycled()) {
-                        final Bitmap hit = cached;
-                        if (req.token == SEQ.get()) {
-                            final RenderRequest done = req;
-                            AndroidState.MAIN.post(() -> {
-                                if (done.token == SEQ.get() && !hit.isRecycled()) {
-                                    done.callback.onReady(done.key, hit);
-                                }
-                            });
-                        }
-                        continue;
-                    }
+                    if (req.source != null && req.source.isRecycled()) continue;
 
                     long startMs = SystemClock.elapsedRealtime();
-                    BackdropCrop crop = new BackdropCrop(req.source.getWidth(), req.source.getHeight());
-                    Rect src = new Rect(crop.left, crop.top, crop.left + crop.width, crop.top + crop.height);
-                    Bitmap small = Bitmap.createBitmap(SAMPLE_W, SAMPLE_H, Bitmap.Config.ARGB_8888);
-                    new Canvas(small).drawBitmap(req.source, src, new Rect(0, 0, SAMPLE_W, SAMPLE_H),
-                            new Paint(Paint.FILTER_BITMAP_FLAG));
+                    BackdropComposer.Image image = filteredImage(req);
+                    long filteredMs = SystemClock.elapsedRealtime();
+                    if (req.token != SEQ.get()) continue;
+                    Bitmap picture = compose(req, image);
+                    Log.d(TAG, "Rendered " + req.key + " in " + (filteredMs - startMs) + "ms filter + "
+                            + (SystemClock.elapsedRealtime() - filteredMs) + "ms full size");
 
-                    int[] inPix = new int[SAMPLE_W * SAMPLE_H];
-                    small.getPixels(inPix, 0, SAMPLE_W, 0, 0, SAMPLE_W, SAMPLE_H);
-                    small.recycle();
-
-                    int[] outPix = processPixels(inPix, SAMPLE_W, SAMPLE_H, req.params);
-                    Bitmap out = Bitmap.createBitmap(SAMPLE_W, SAMPLE_H, Bitmap.Config.ARGB_8888);
-                    out.setPixels(outPix, 0, SAMPLE_W, 0, 0, SAMPLE_W, SAMPLE_H);
-
-                    long elapsedMs = SystemClock.elapsedRealtime() - startMs;
-                    Log.d(TAG, "Rendered " + req.key + " in " + elapsedMs + "ms");
-
-                    AndroidState.CACHE.put(req.key, out);
-                    if (req.token == SEQ.get()) {
-                        final RenderRequest done = req;
-                        AndroidState.MAIN.post(() -> {
-                            if (done.token == SEQ.get() && !out.isRecycled()) {
-                                done.callback.onReady(done.key, out);
-                            }
-                        });
-                    }
+                    AndroidState.FINISHED.put(req.key, picture);
+                    deliver(req, picture);
                 }
             } catch (Throwable t) {
                 Log.w(TAG, "Backdrop render failed", t);
@@ -185,19 +174,69 @@ public final class BackdropBlurRenderer {
                 boolean more;
                 synchronized (LOCK) {
                     more = pendingRequest != null;
-                    if (!more) WORKER_RUNNING.set(false);
                 }
-                if (more && WORKER_RUNNING.compareAndSet(false, true)) {
-                    scheduleWorker();
-                }
+                if (more) scheduleWorker();
             }
         });
     }
 
+    private static BackdropComposer.Image filteredImage(RenderRequest req) {
+        if (req.source == null) return BackdropComposer.Image.solid(req.params.tintColor);
+        BackdropComposer.Image cached = AndroidState.FILTERED.get(req.filterKey);
+        if (cached != null) return cached;
+
+        BackdropCrop crop = new BackdropCrop(req.source.getWidth(), req.source.getHeight());
+        Rect src = new Rect(crop.left, crop.top, crop.left + crop.width, crop.top + crop.height);
+        Bitmap small = Bitmap.createBitmap(SAMPLE_W, SAMPLE_H, Bitmap.Config.ARGB_8888);
+        new Canvas(small).drawBitmap(req.source, src, new Rect(0, 0, SAMPLE_W, SAMPLE_H),
+                new Paint(Paint.FILTER_BITMAP_FLAG));
+        int[] pixels = new int[SAMPLE_W * SAMPLE_H];
+        small.getPixels(pixels, 0, SAMPLE_W, 0, 0, SAMPLE_W, SAMPLE_H);
+        small.recycle();
+
+        BackdropComposer.Image image = new BackdropComposer.Image(SAMPLE_W, SAMPLE_H,
+                processPixels(pixels, SAMPLE_W, SAMPLE_H, req.params));
+        AndroidState.FILTERED.put(req.filterKey, image);
+        return image;
+    }
+
+    private static Bitmap compose(RenderRequest req, BackdropComposer.Image image) throws Exception {
+        String maskKey = maskKey(req.params, req.profile);
+        if (!maskKey.equals(AndroidState.maskKey)) {
+            AndroidState.mask = BackdropOverlay.mask(req.profile, req.params);
+            AndroidState.maskKey = maskKey;
+        }
+        final float[] mask = AndroidState.mask;
+        final Bitmap picture = Bitmap.createBitmap(req.width, req.height, Bitmap.Config.ARGB_8888);
+        final AtomicInteger nextTop = new AtomicInteger(0);
+        Callable<Void> strips = () -> {
+            int[] strip = new int[req.width * STRIP_ROWS];
+            int top;
+            while ((top = nextTop.getAndAdd(STRIP_ROWS)) < req.height) {
+                int rows = Math.min(STRIP_ROWS, req.height - top);
+                BackdropComposer.composeRows(image, mask, BackdropOverlay.MASK_W, BackdropOverlay.MASK_H,
+                        req.width, req.height, top, top + rows, strip);
+                synchronized (picture) {
+                    picture.setPixels(strip, 0, req.width, 0, top, req.width, rows);
+                }
+            }
+            return null;
+        };
+        for (Future<Void> done : COMPOSERS.invokeAll(Collections.nCopies(COMPOSER_THREADS, strips))) {
+            done.get();
+        }
+        // Upload to the GPU here, so the first frame that shows it does not wait for 8 MB.
+        Bitmap onGpu = picture.copy(Bitmap.Config.HARDWARE, false);
+        if (onGpu == null) return picture;
+        picture.recycle();
+        return onGpu;
+    }
+
     /**
-     * Pure JVM-testable atmospheric backdrop filter pipeline operating on 0..1 float RGB.
+     * Pure JVM-testable atmospheric backdrop filter pipeline.
+     * Returns 0..1 float red, green, and blue planes.
      */
-    static int[] processPixels(int[] argb, int w, int h, BackdropParams params) {
+    static float[][] processPixels(int[] argb, int w, int h, BackdropParams params) {
         int n = w * h;
         float[] srcR = new float[n];
         float[] srcG = new float[n];
@@ -316,21 +355,7 @@ public final class BackdropBlurRenderer {
             }
         }
 
-        // Step G: Ordered 4x4 Bayer dithering when converting float RGB to 8-bit ARGB
-        int[] out = new int[n];
-        for (int y = 0; y < h; y++) {
-            float[] bayerRow = BAYER_4X4[y & 3];
-            int row = y * w;
-            for (int x = 0; x < w; x++) {
-                int i = row + x;
-                float dither = (bayerRow[x & 3] - 0.5f) / 255f;
-                int ri = toByte(baseR[i] + dither);
-                int gi = toByte(baseG[i] + dither);
-                int bi = toByte(baseB[i] + dither);
-                out[i] = 0xFF000000 | (ri << 16) | (gi << 8) | bi;
-            }
-        }
-        return out;
+        return new float[][]{baseR, baseG, baseB};
     }
 
     /** Computes gain = mix(1, clamp(0.2 / meanLuma, 0.35, 1.8), auto). */
@@ -473,9 +498,5 @@ public final class BackdropBlurRenderer {
 
     private static int clampInt(int v, int min, int max) {
         return v < min ? min : (v > max ? max : v);
-    }
-
-    private static int toByte(float v) {
-        return clampInt(Math.round(v * 255f), 0, 255);
     }
 }

@@ -77,11 +77,10 @@ public class BackdropUpgradeTest {
         }
         // Game Boy dark green tint #161C16
         BackdropParams params = BackdropParams.fromLook(BackdropLook.CINEMATIC, 0xFF161C16, 0f);
-        int[] out = BackdropBlurRenderer.processPixels(gray, w, h, params);
-        int sample = out[0];
-        int r = (sample >> 16) & 0xFF;
-        int g = (sample >> 8) & 0xFF;
-        int b = sample & 0xFF;
+        float[][] out = BackdropBlurRenderer.processPixels(gray, w, h, params);
+        float r = out[0][0];
+        float g = out[1][0];
+        float b = out[2][0];
         assertTrue("Expected green channel above red/blue for tinted GB art, got rgb(" + r + "," + g + "," + b + ")",
                 g > r && g > b);
     }
@@ -95,10 +94,10 @@ public class BackdropUpgradeTest {
         }
         BackdropParams noBlend = BackdropParams.fromLook(BackdropLook.CINEMATIC, 0xFF181424, 0f);
         BackdropParams halfBlend = BackdropParams.fromLook(BackdropLook.CINEMATIC, 0xFF181424, 0.50f);
-        int[] outNone = BackdropBlurRenderer.processPixels(warm, w, h, noBlend);
-        int[] outHalf = BackdropBlurRenderer.processPixels(warm, w, h, halfBlend);
-        int bNone = outNone[0] & 0xFF;
-        int bHalf = outHalf[0] & 0xFF;
+        float[][] outNone = BackdropBlurRenderer.processPixels(warm, w, h, noBlend);
+        float[][] outHalf = BackdropBlurRenderer.processPixels(warm, w, h, halfBlend);
+        float bNone = outNone[2][0];
+        float bHalf = outHalf[2][0];
         assertTrue("Expected GBA indigo tint blend to lift blue channel", bHalf > bNone);
         assertNotEquals(noBlend.filterCacheKey(), halfBlend.filterCacheKey());
     }
@@ -119,8 +118,8 @@ public class BackdropUpgradeTest {
         }
         BackdropParams noBloom = new BackdropParams(BackdropLook.CINEMATIC, 0.7f, 1.1f, 0f, 1.0f, 0f, 3.5f, 0.3f, 1f, 0.8f, 0.9f, 0.65f, 0, 0f);
         BackdropParams withBloom = new BackdropParams(BackdropLook.CINEMATIC, 0.7f, 1.1f, 0f, 1.0f, 1.5f, 3.5f, 0.3f, 1f, 0.8f, 0.9f, 0.65f, 0, 0f);
-        int p0 = BackdropBlurRenderer.processPixels(bright, w, h, noBloom)[(h / 2) * w + (w / 2)] & 0xFF;
-        int p1 = BackdropBlurRenderer.processPixels(bright, w, h, withBloom)[(h / 2) * w + (w / 2)] & 0xFF;
+        float p0 = BackdropBlurRenderer.processPixels(bright, w, h, noBloom)[2][(h / 2) * w + (w / 2)];
+        float p1 = BackdropBlurRenderer.processPixels(bright, w, h, withBloom)[2][(h / 2) * w + (w / 2)];
         assertTrue("Expected bloom to brighten center pixel", p1 >= p0);
     }
 
@@ -143,27 +142,27 @@ public class BackdropUpgradeTest {
     public void overlayMathMatchesProfilesAndEdgeFadePreservesBarsAndTitle() {
         BackdropLook cin = BackdropLook.CINEMATIC;
         // Library corners are near-black (high alpha)
-        float corner = BackdropOverlayView.computeAlpha(BackdropOverlayView.Profile.LIBRARY, 0f, 0f, cin.edge, cin.clear, cin.bars, cin.title);
+        float corner = BackdropOverlay.computeAlpha(BackdropOverlay.Profile.LIBRARY, 0f, 0f, cin.edge, cin.clear, cin.bars, cin.title);
         assertTrue("Expected dark corner alpha >= 0.95, got " + corner, corner >= 0.95f);
 
         // Library clear band (around x=0.22, y=0.44) is lighter than corners and title peak
-        float clearSpot = BackdropOverlayView.computeAlpha(BackdropOverlayView.Profile.LIBRARY, 0.25f, 0.44f, cin.edge, cin.clear, cin.bars, cin.title);
-        float titlePeak = BackdropOverlayView.computeAlpha(BackdropOverlayView.Profile.LIBRARY, 0.5f, 0.345f, cin.edge, cin.clear, cin.bars, cin.title);
+        float clearSpot = BackdropOverlay.computeAlpha(BackdropOverlay.Profile.LIBRARY, 0.25f, 0.44f, cin.edge, cin.clear, cin.bars, cin.title);
+        float titlePeak = BackdropOverlay.computeAlpha(BackdropOverlay.Profile.LIBRARY, 0.5f, 0.345f, cin.edge, cin.clear, cin.bars, cin.title);
         assertTrue("Expected title ellipse darker than open art band", titlePeak > clearSpot);
 
         // Setting edge=0 keeps bars and title protection intact
-        float barNoEdge = BackdropOverlayView.computeAlpha(BackdropOverlayView.Profile.LIBRARY, 0.5f, 0.90f, 0f, cin.clear, cin.bars, cin.title);
-        float titleNoEdge = BackdropOverlayView.computeAlpha(BackdropOverlayView.Profile.LIBRARY, 0.5f, 0.345f, 0f, cin.clear, cin.bars, cin.title);
+        float barNoEdge = BackdropOverlay.computeAlpha(BackdropOverlay.Profile.LIBRARY, 0.5f, 0.90f, 0f, cin.clear, cin.bars, cin.title);
+        float titleNoEdge = BackdropOverlay.computeAlpha(BackdropOverlay.Profile.LIBRARY, 0.5f, 0.345f, 0f, cin.clear, cin.bars, cin.title);
         assertTrue("Expected bottom bar protection >= 0.90 even when edge=0", barNoEdge >= 0.89f);
         assertTrue("Expected title protection >= 0.65 even when edge=0", titleNoEdge >= 0.64f);
 
         // Details profile protects right metadata column while leaving left art area clearer
-        float detailsLeft = BackdropOverlayView.computeAlpha(BackdropOverlayView.Profile.DETAILS, 0.28f, 0.46f, cin.edge, cin.clear, cin.bars, cin.title);
-        float detailsRight = BackdropOverlayView.computeAlpha(BackdropOverlayView.Profile.DETAILS, 0.72f, 0.45f, cin.edge, cin.clear, cin.bars, cin.title);
+        float detailsLeft = BackdropOverlay.computeAlpha(BackdropOverlay.Profile.DETAILS, 0.28f, 0.46f, cin.edge, cin.clear, cin.bars, cin.title);
+        float detailsRight = BackdropOverlay.computeAlpha(BackdropOverlay.Profile.DETAILS, 0.72f, 0.45f, cin.edge, cin.clear, cin.bars, cin.title);
         assertTrue("Expected Details right column darker than left art area", detailsRight > detailsLeft);
 
         // Home profile protects hero title zone
-        float homeTitle = BackdropOverlayView.computeAlpha(BackdropOverlayView.Profile.HOME, 0.5f, 0.31f, cin.edge, cin.clear, cin.bars, cin.title);
+        float homeTitle = BackdropOverlay.computeAlpha(BackdropOverlay.Profile.HOME, 0.5f, 0.31f, cin.edge, cin.clear, cin.bars, cin.title);
         assertTrue("Expected Home title protection >= 0.64", homeTitle >= 0.64f);
     }
 }

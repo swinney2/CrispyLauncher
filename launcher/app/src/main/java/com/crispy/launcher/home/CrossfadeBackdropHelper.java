@@ -8,12 +8,13 @@ import android.os.Looper;
 import android.widget.ImageView;
 
 import com.crispy.launcher.media.BackdropBlurRenderer;
+import com.crispy.launcher.media.BackdropOverlay;
 import com.crispy.launcher.media.BackdropParams;
 
 /**
  * Debounced (180ms) two-layer cross-fading (260ms) atmospheric backdrop controller.
- * Always displays filtered backdrop bitmaps at full 1.0 alpha — brightness and contrast
- * are baked into the filter and dark overlay rather than ImageView alpha.
+ * Every picture arrives finished (artwork or a plain color, with the dark overlay already in it),
+ * so the layers are shown as they are and nothing is drawn over them.
  */
 public final class CrossfadeBackdropHelper {
 
@@ -22,64 +23,47 @@ public final class CrossfadeBackdropHelper {
 
     private final ImageView backLayer;
     private final ImageView frontLayer;
+    private final BackdropOverlay.Profile profile;
+    private final int width;
+    private final int height;
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     private ValueAnimator fadeAnimator;
     private Runnable pendingDebounce;
+    private Runnable waitingFade;
     private String activeKey = "";
     private String pendingKey = "";
 
-    public CrossfadeBackdropHelper(ImageView backLayer, ImageView frontLayer) {
+    public CrossfadeBackdropHelper(ImageView backLayer, ImageView frontLayer, BackdropOverlay.Profile profile) {
         this.backLayer = backLayer;
         this.frontLayer = frontLayer;
+        this.profile = profile;
+        android.util.DisplayMetrics dm = frontLayer.getResources().getDisplayMetrics();
+        this.width = dm.widthPixels;
+        this.height = dm.heightPixels;
     }
 
-    public void update(String key, Bitmap sourceBitmap, BackdropParams params, boolean enabled, boolean immediate) {
+    /** Shows the artwork, or the plain params.tintColor when there is none. */
+    public void update(String key, Bitmap sourceBitmap, BackdropParams params, boolean immediate) {
+        final Bitmap source = sourceBitmap != null && !sourceBitmap.isRecycled() ? sourceBitmap : null;
+        final String expectedKey = BackdropBlurRenderer.cacheKey(key, source, params, profile);
         if (pendingDebounce != null) {
             handler.removeCallbacks(pendingDebounce);
             pendingDebounce = null;
         }
-        if (!enabled || sourceBitmap == null || sourceBitmap.isRecycled() || params == null) {
-            pendingKey = "";
-            activeKey = "";
-            cancelAnimator();
-            final float startFront = frontLayer.getAlpha();
-            final float startBack = backLayer.getAlpha();
-            if (startFront < 0.01f && startBack < 0.01f) {
-                frontLayer.setAlpha(0f);
-                backLayer.setAlpha(0f);
-                return;
-            }
-            fadeAnimator = ValueAnimator.ofFloat(1f, 0f);
-            fadeAnimator.setDuration(CROSSFADE_MS);
-            fadeAnimator.addUpdateListener(anim -> {
-                float a = (Float) anim.getAnimatedValue();
-                frontLayer.setAlpha(startFront * a);
-                backLayer.setAlpha(startBack * a);
-            });
-            fadeAnimator.start();
-            return;
-        }
-
-        final String expectedKey = BackdropBlurRenderer.cacheKey(key, sourceBitmap, params);
         pendingKey = expectedKey;
+        if (expectedKey.equals(activeKey)) return;
 
-        if (expectedKey.equals(activeKey)) {
-            if (frontLayer.getAlpha() < 0.99f) {
-                cancelAnimator();
-                frontLayer.setAlpha(1f);
-                backLayer.setAlpha(0f);
-            }
-            return;
-        }
-
-        Runnable task = () -> BackdropBlurRenderer.render(key, sourceBitmap, params, (cacheKey, blurred) -> {
-            if (!expectedKey.equals(pendingKey) || !expectedKey.equals(cacheKey)
-                    || blurred == null || blurred.isRecycled()) {
-                return;
-            }
-            crossfadeTo(blurred, expectedKey);
-        });
+        Runnable task = () -> BackdropBlurRenderer.render(key, source, params, profile, width, height,
+                (cacheKey, picture) -> {
+                    waitingFade = () -> {
+                        if (expectedKey.equals(pendingKey) && !expectedKey.equals(activeKey)) {
+                            crossfadeTo(picture, expectedKey);
+                        }
+                    };
+                    // Two layers can only fade one picture at a time, so a running fade finishes first.
+                    if (fadeAnimator == null) startWaitingFade();
+                });
 
         if (immediate) {
             task.run();
@@ -89,38 +73,20 @@ public final class CrossfadeBackdropHelper {
         }
     }
 
-    public void cancel() {
-        pendingKey = "";
-        if (pendingDebounce != null) {
-            handler.removeCallbacks(pendingDebounce);
-            pendingDebounce = null;
-        }
-        cancelAnimator();
+    private void startWaitingFade() {
+        Runnable fade = waitingFade;
+        waitingFade = null;
+        if (fade != null) fade.run();
     }
 
-    private void cancelAnimator() {
-        if (fadeAnimator != null) {
-            fadeAnimator.cancel();
-            fadeAnimator = null;
-        }
-        frontLayer.animate().cancel();
-        backLayer.animate().cancel();
-    }
-
-    private void crossfadeTo(Bitmap nextBlurred, String key) {
-        cancelAnimator();
-
+    private void crossfadeTo(Bitmap next, String key) {
         Drawable previous = frontLayer.getDrawable();
-        float prevAlpha = frontLayer.getAlpha();
-        final boolean hasBack = previous != null && prevAlpha > 0.01f;
-        if (hasBack) {
+        if (previous != null) {
+            // Fully opaque underneath, so the fade never dips toward the color behind both layers.
             backLayer.setImageDrawable(previous);
-            backLayer.setAlpha(prevAlpha);
-        } else {
-            backLayer.setAlpha(0f);
+            backLayer.setAlpha(1f);
         }
-
-        frontLayer.setImageBitmap(nextBlurred);
+        frontLayer.setImageBitmap(next);
         frontLayer.setAlpha(0f);
 
         activeKey = key;
@@ -129,8 +95,12 @@ public final class CrossfadeBackdropHelper {
         fadeAnimator.addUpdateListener(anim -> {
             float t = (Float) anim.getAnimatedValue();
             frontLayer.setAlpha(t);
-            if (hasBack) {
-                backLayer.setAlpha(prevAlpha * (1f - t));
+            if (t >= 1f) {
+                // Fully covered now: stop drawing it and let its full-size picture go.
+                backLayer.setAlpha(0f);
+                backLayer.setImageDrawable(null);
+                fadeAnimator = null;
+                startWaitingFade();
             }
         });
         fadeAnimator.start();

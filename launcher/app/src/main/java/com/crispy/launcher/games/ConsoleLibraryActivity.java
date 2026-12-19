@@ -34,7 +34,7 @@ import com.crispy.launcher.home.HomeItem;
 import com.crispy.launcher.home.TaperedCarouselView;
 import com.crispy.launcher.media.ArtPreloader;
 import com.crispy.launcher.media.ArtworkSlot;
-import com.crispy.launcher.media.BackdropOverlayView;
+import com.crispy.launcher.media.BackdropOverlay;
 import com.crispy.launcher.media.BackdropParams;
 import com.crispy.launcher.media.SteamGridDbKeyStore;
 import com.crispy.launcher.media.GameArtFetcher;
@@ -72,8 +72,6 @@ public final class ConsoleLibraryActivity extends Activity {
     private CrossfadeBackdropHelper backdropHelper;
     private final GlassLightSource glassLightSource = new GlassLightSource();
 
-    private View backdropView;
-    private BackdropOverlayView backdropOverlayView;
     private ViewGroup mainContent;
     private ImageButton btnBack;
     private TextView filterAll;
@@ -129,15 +127,11 @@ public final class ConsoleLibraryActivity extends Activity {
         colorTextSecondary = getResources().getColor(R.color.crispy_color_text_secondary, null);
         colorTextMuted = getResources().getColor(R.color.crispy_color_text_muted, null);
 
-        backdropView = findViewById(R.id.crispy_lib_backdrop);
-        backdropOverlayView = findViewById(R.id.crispy_backdrop_scrim);
         backdropHelper = new CrossfadeBackdropHelper(
                 findViewById(R.id.crispy_lib_backdrop_back),
-                findViewById(R.id.crispy_lib_backdrop_front));
+                findViewById(R.id.crispy_lib_backdrop_front),
+                BackdropOverlay.Profile.LIBRARY);
         glassLightSource.updateSettings(settingsStore);
-        backdropOverlayView.configure(
-                BackdropOverlayView.Profile.LIBRARY,
-                BackdropParams.fromSettings(settingsStore, platform.backdropTint, 0f));
         mainContent = findViewById(R.id.crispy_lib_content);
         btnBack = findViewById(R.id.crispy_lib_back);
         ImageView consoleIcon = findViewById(R.id.crispy_lib_console_icon);
@@ -165,7 +159,6 @@ public final class ConsoleLibraryActivity extends Activity {
         btnEmptyAddFolder = findViewById(R.id.crispy_lib_empty_add_btn);
         overlayHost = findViewById(R.id.crispy_lib_overlay);
 
-        backdropView.setBackgroundColor(platform.backdropTint);
         carousel.setGlassLightSource(glassLightSource);
         CrispyGlassSurface.applyHeaderButton(btnBack, this, settingsStore, glassLightSource);
         CrispyGlassSurface.applyFilterPill(filterAll, this, settingsStore, glassLightSource);
@@ -258,11 +251,6 @@ public final class ConsoleLibraryActivity extends Activity {
         super.onResume();
         GameCatalog.observe(catalogRefresh);
         glassLightSource.updateSettings(settingsStore);
-        if (backdropOverlayView != null) {
-            backdropOverlayView.configure(
-                    BackdropOverlayView.Profile.LIBRARY,
-                    BackdropParams.fromSettings(settingsStore, platform.backdropTint, 0f));
-        }
         if (overlayHost.getVisibility() != View.VISIBLE) {
             refreshLibrary(false);
         }
@@ -691,27 +679,27 @@ public final class ConsoleLibraryActivity extends Activity {
         BackdropParams params = BackdropParams.fromSettings(settingsStore, platform.backdropTint, 0f);
         if (item == null || !settingsStore.isBackdropEnabled()) {
             activeBackdropGameId = null;
-            backdropHelper.update(null, null, null, false, false);
+            backdropHelper.update(null, null, params, false);
             return;
         }
         GameEntry game = findDisplayedGameById(item.id);
         if (game == null) {
             activeBackdropGameId = null;
-            backdropHelper.update(null, null, null, false, false);
+            backdropHelper.update(null, null, params, false);
             return;
         }
         activeBackdropGameId = game.id;
         String bgKey = GameArtFetcher.cacheKeyFor(this, game, ArtworkSlot.BACKDROP);
         if (bgKey == null) {
-            backdropHelper.update(null, null, null, false, false);
+            backdropHelper.update(null, null, params, false);
             return;
         }
         android.graphics.Bitmap cached = ImageArtCache.getCached(bgKey);
         if (cached != null && !cached.isRecycled()) {
-            backdropHelper.update(bgKey, cached, params, true, false);
+            backdropHelper.update(bgKey, cached, params, false);
             return;
         }
-        backdropHelper.update(null, null, null, false, false);
+        backdropHelper.update(null, null, params, false);
         final String requestedGameId = game.id;
         final String requestedKey = bgKey;
         ArtPreloader.loadGameBackdrop(this, game, (g, k, bmp) -> {
@@ -722,10 +710,9 @@ public final class ConsoleLibraryActivity extends Activity {
                 return;
             }
             if (bmp == null || bmp.isRecycled() || k == null) {
-                backdropHelper.update(null, null, null, false, false);
+                backdropHelper.update(null, null, params, false);
             } else {
-                BackdropParams fresh = BackdropParams.fromSettings(settingsStore, platform.backdropTint, 0f);
-                backdropHelper.update(k, bmp, fresh, settingsStore.isBackdropEnabled(), false);
+                backdropHelper.update(k, bmp, params, false);
             }
         });
     }

@@ -7,12 +7,6 @@
     android:clipChildren="false"
     android:clipToPadding="false">
 
-    <View
-        android:id="@+id/crispy_lib_backdrop"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="@color/crispy_color_bg" />
-
     <ImageView
         android:id="@+id/crispy_lib_backdrop_back"
         android:layout_width="match_parent"
@@ -28,11 +22,6 @@
         android:alpha="0"
         android:contentDescription="@null"
         android:scaleType="centerCrop" />
-
-    <com.crispy.launcher.media.BackdropOverlayView
-        android:id="@+id/crispy_backdrop_scrim"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent" />
 
     <!-- Main library content wrapper (Screens 06 & 14) so modal focus traps include A-Z rail -->
     <FrameLayout
