@@ -2,7 +2,7 @@
 
 Instructions for coding agents (Claude Code, Codex, Gemini CLI, Antigravity, Cursor, Copilot, and others) working in **CrispyLauncher** — a standalone fork of [cleanyourtv-macdock](https://github.com/snowfluke/cleanyourtv-macdock) (MIT licence; keep `LICENSE` and credit CleanYourTV and macdock) being rebuilt into a Niagara-style Android TV launcher with a gaming hub with individual emulators per console for the **onn 4K Pro (Google TV)**.
 
-This fork will never be sent back upstream. Do not apply upstream's restrictions on `INTERNET` permission, blur, launcher source modifications, the 576 KB APK size gate, or adding new dependencies.
+This fork will never be sent back upstream. Do not apply upstream's restrictions on `INTERNET` permission, blur, launcher source modifications, the 576 KB APK size gate, or adding new dependencies. CrispyLauncher's own limit is 4 MB (4,194,304 B) for the release APK, chosen for a 2 GB TV and checked in `.github/workflows/ci.yml`.
 
 ---
 
