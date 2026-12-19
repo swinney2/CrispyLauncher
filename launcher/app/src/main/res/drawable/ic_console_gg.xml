@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Console line icon: Game Gear handheld (24x24 grid, one 0.75 stroke weight). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="@color/crispy_color_icon_primary"
+        android:strokeWidth="0.75"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M12,5.89C15.55,5.89 18.82,6.05 21.39,6.3C21.99,6.38 22.26,6.62 22.37,7.17C22.81,9.79 23.14,12.52 23.27,15.03C23.33,16.45 22.7,17.27 21.44,17.49C18.28,17.95 15,18.11 12,18.11C9,18.11 5.72,17.95 2.56,17.49C1.3,17.27 0.67,16.45 0.73,15.03C0.86,12.52 1.19,9.79 1.63,7.17C1.74,6.62 2.01,6.38 2.61,6.3C5.18,6.05 8.45,5.89 12,5.89z" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="@color/crispy_color_icon_primary"
+        android:strokeWidth="0.75"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M12,6.95C15,6.95 16.64,7.03 17.9,7.17C18.66,7.28 18.93,7.66 18.8,8.26L17.62,13.01C17.35,13.94 16.75,14.32 15.77,14.43C14.46,14.54 13.23,14.57 12,14.57C10.77,14.57 9.54,14.54 8.23,14.43C7.25,14.32 6.65,13.94 6.38,13.01L5.2,8.26C5.07,7.66 5.34,7.28 6.1,7.17C7.36,7.03 9,6.95 12,6.95z" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="@color/crispy_color_icon_primary"
+        android:strokeWidth="0.75"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M9.3,8.15H14.7a0.16,0.16 0,0 1,0.16 0.16V12.96a0.16,0.16 0,0 1,-0.16 0.16H9.3a0.16,0.16 0,0 1,-0.16 -0.16V8.32a0.16,0.16 0,0 1,0.16 -0.16z" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="@color/crispy_color_icon_primary"
+        android:strokeWidth="0.75"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M2.07,10.39a1.36,1.36 0,1 0,2.72 0a1.36,1.36 0,1 0,-2.72 0z" />
+    <path
+        android:fillColor="@color/crispy_color_icon_primary"
+        android:pathData="M3.17,9.65h0.52v0.48h0.48v0.52h-0.48v0.48h-0.52v-0.48h-0.48v-0.52h0.48zM18.85,11.48a0.79,0.79 0,1 0,1.58 0a0.79,0.79 0,1 0,-1.58 0zM20.54,9.95a0.79,0.79 0,1 0,1.58 0a0.79,0.79 0,1 0,-1.58 0zM19.53,7.91L20.02,7.91A0.3,0.3 0,0 1,20.02 8.51L19.53,8.51A0.3,0.3 0,0 1,19.53 7.91zM2.36,14.48a0.25,0.25 0,1 0,0.5 0a0.25,0.25 0,1 0,-0.5 0zM2.36,15.3a0.25,0.25 0,1 0,0.5 0a0.25,0.25 0,1 0,-0.5 0zM3.18,14.48a0.25,0.25 0,1 0,0.5 0a0.25,0.25 0,1 0,-0.5 0zM3.18,15.3a0.25,0.25 0,1 0,0.5 0a0.25,0.25 0,1 0,-0.5 0zM4,14.48a0.25,0.25 0,1 0,0.5 0a0.25,0.25 0,1 0,-0.5 0zM4,15.3a0.25,0.25 0,1 0,0.5 0a0.25,0.25 0,1 0,-0.5 0z" />
+</vector>

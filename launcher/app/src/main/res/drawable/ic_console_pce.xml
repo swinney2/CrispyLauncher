@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Console line icon: TurboGrafx-16 controller (24x24 grid, one 0.75 stroke weight). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="@color/crispy_color_icon_primary"
+        android:strokeWidth="0.75"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M15.05,6.86L22.34,7.74C23,7.82 23.3,8.12 23.3,8.73L23.3,16.92C23.3,17.5 23,17.8 22.42,17.8L12,17.8L1.58,17.8C1,17.8 0.7,17.5 0.7,16.92L0.7,8.73C0.7,8.12 1,7.82 1.66,7.74L8.95,6.86" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="@color/crispy_color_icon_primary"
+        android:strokeWidth="0.75"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M12,6.2L14.53,6.2C14.91,6.2 15.05,6.36 15.05,6.69L15.05,10.1C15.05,11.89 13.7,13.13 12,13.13C10.3,13.13 8.95,11.89 8.95,10.1L8.95,6.69C8.95,6.36 9.09,6.2 9.47,6.2L12,6.2z" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="@color/crispy_color_icon_primary"
+        android:strokeWidth="0.75"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M2.65,13.54a2.09,2.09 0,1 0,4.18 0a2.09,2.09 0,1 0,-4.18 0z" />
+    <path
+        android:fillColor="@color/crispy_color_icon_primary"
+        android:pathData="M4.27,12.16h0.93v0.91h0.91v0.93h-0.91v0.91h-0.93v-0.91h-0.91v-0.93h0.91zM10.52,14.72L11.34,14.72A0.33,0.33 0,0 1,11.34 15.38L10.52,15.38A0.33,0.33 0,0 1,10.52 14.72zM12.93,14.72L13.76,14.72A0.33,0.33 0,0 1,13.76 15.38L12.93,15.38A0.33,0.33 0,0 1,12.93 14.72zM18.16,10.27L18.16,10.98A0.33,0.33 0,0 1,17.5 10.98L17.5,10.27A0.33,0.33 0,0 1,18.16 10.27zM20.8,10.27L20.8,10.98A0.33,0.33 0,0 1,20.14 10.98L20.14,10.27A0.33,0.33 0,0 1,20.8 10.27zM16.76,14.67a1.07,1.07 0,1 0,2.14 0a1.07,1.07 0,1 0,-2.14 0zM19.4,14.67a1.07,1.07 0,1 0,2.14 0a1.07,1.07 0,1 0,-2.14 0z" />
+</vector>

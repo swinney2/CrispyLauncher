@@ -199,3 +199,6 @@ The local filenames match the downloaded project images. Library links are suppl
 
 **Implementation:** Use this as the definitive silhouette/stroke-weight reference, not a raster sprite sheet. Create individual vector assets, consistent optical size and stroke; use the Nuvio triangular loop and match console stroke weights. Icons remain white; artwork may be colored only in individual media/game tiles or atmospheric backdrops.
 
+**Console icons (v12):** All 15 consoles use dedicated vector drawables (`ic_console_*.xml`, leaving `ic_console_games.xml` for generic fallback): **24×24 grid, 0.75 outline weight, solid buttons, white.**
+- **Photo credits:** The Nintendo 64, Dreamcast and Genesis icons were drawn from photos Matt supplied (photographers not recorded). The other 12 were drawn from photos by Evan-Amos on Wikimedia Commons (public domain, except `PSP-1000.png`, CC BY-SA 3.0, cutout by Alphathon).
+

@@ -111,4 +111,16 @@ public class ConsolePlatformTest {
         assertEquals(0xFFE5691A, ConsolePlatform.PCE.glowColor);
         assertEquals(0xFFB85418, ConsolePlatform.ATARI2600.glowColor);
     }
+
+    @Test
+    public void everyConsoleHasItsOwnDedicatedIcon() {
+        java.util.Set<Integer> seen = new java.util.HashSet<>();
+        for (ConsolePlatform p : ConsolePlatform.values()) {
+            assertTrue("Non-zero iconRes required for " + p.id, p.iconRes != 0);
+            assertTrue("Must not reuse generic ic_console_games for " + p.id,
+                    p.iconRes != com.gathin.tvhome.R.drawable.ic_console_games);
+            assertTrue("Duplicate iconRes for " + p.id, seen.add(p.iconRes));
+        }
+        assertEquals(ConsolePlatform.values().length, seen.size());
+    }
 }

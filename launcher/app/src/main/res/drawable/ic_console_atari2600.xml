@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Console line icon: Atari 2600 joystick (24x24 grid, one 0.75 stroke weight). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="@color/crispy_color_icon_primary"
+        android:strokeWidth="0.75"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M10.35,9.55L1.73,13.03C1.16,13.26 1.06,13.55 1.06,13.96L1.57,18.58C1.63,19.1 1.78,19.28 2.19,19.46L11.12,22.97C11.69,23.2 12.31,23.2 12.88,22.97L21.81,19.46C22.22,19.28 22.37,19.1 22.43,18.58L22.94,13.96C22.94,13.55 22.84,13.26 22.27,13.03L13.65,9.55" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="@color/crispy_color_icon_primary"
+        android:strokeWidth="0.75"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M1.06,13.96L11.07,17.94C11.69,18.19 12.31,18.19 12.93,17.94L22.94,13.96" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="@color/crispy_color_icon_primary"
+        android:strokeWidth="0.75"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M10.35,11.79L10.61,1.73C10.63,1.11 11.23,0.83 12,0.83C12.77,0.83 13.37,1.11 13.39,1.73L13.65,11.79C13.14,12.41 10.86,12.41 10.35,11.79z" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="@color/crispy_color_icon_primary"
+        android:strokeWidth="0.75"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M10.3,11.48C8.7,11.74 7.66,12.46 7.66,13.34C7.66,14.48 9.52,15.3 12,15.3C14.48,15.3 16.34,14.48 16.34,13.34C16.34,12.46 15.3,11.74 13.7,11.48" />
+    <path
+        android:fillColor="@color/crispy_color_icon_primary"
+        android:pathData="M3.17,13.45C3.17,12.98 3.85,12.59 4.67,12.59C5.49,12.59 6.17,12.98 6.17,13.45C6.17,13.91 5.49,14.3 4.67,14.3C3.85,14.3 3.17,13.91 3.17,13.45z" />
+</vector>

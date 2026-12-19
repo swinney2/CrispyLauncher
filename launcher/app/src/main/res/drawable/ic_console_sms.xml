@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Console line icon: Master System controller (24x24 grid, one 0.75 stroke weight). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="@color/crispy_color_icon_primary"
+        android:strokeWidth="0.75"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M1.03,7.4H22.97a0.33,0.33 0,0 1,0.33 0.33V16.27a0.33,0.33 0,0 1,-0.33 0.33H1.03a0.33,0.33 0,0 1,-0.33 -0.33V7.73a0.33,0.33 0,0 1,0.33 -0.33z" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="@color/crispy_color_icon_primary"
+        android:strokeWidth="0.75"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M2.23,7.4V16.6" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="@color/crispy_color_icon_primary"
+        android:strokeWidth="0.75"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M5.11,9.06H7.83a1.61,1.61 0,0 1,1.61 1.61V13.39a1.61,1.61 0,0 1,-1.61 1.61H5.11a1.61,1.61 0,0 1,-1.61 -1.61V10.67a1.61,1.61 0,0 1,1.61 -1.61z" />
+    <path
+        android:fillColor="@color/crispy_color_icon_primary"
+        android:pathData="M5.61,12.03a0.86,0.86 0,1 0,1.72 0a0.86,0.86 0,1 0,-1.72 0zM6.68,10.14L6.68,10.39A0.21,0.21 0,0 1,6.26 10.39L6.26,10.14A0.21,0.21 0,0 1,6.68 10.14zM6.68,13.66L6.68,13.91A0.21,0.21 0,0 1,6.26 13.91L6.26,13.66A0.21,0.21 0,0 1,6.68 13.66zM4.58,11.82L4.83,11.82A0.21,0.21 0,0 1,4.83 12.24L4.58,12.24A0.21,0.21 0,0 1,4.58 11.82zM8.1,11.82L8.35,11.82A0.21,0.21 0,0 1,8.35 12.24L8.1,12.24A0.21,0.21 0,0 1,8.1 11.82zM10.89,11.22L10.89,14.22A0.18,0.18 0,0 1,10.53 14.22L10.53,11.22A0.18,0.18 0,0 1,10.89 11.22zM11.72,11.22L11.72,14.22A0.18,0.18 0,0 1,11.36 14.22L11.36,11.22A0.18,0.18 0,0 1,11.72 11.22zM12.55,11.22L12.55,14.22A0.18,0.18 0,0 1,12.19 14.22L12.19,11.22A0.18,0.18 0,0 1,12.55 11.22zM13.39,11.22L13.39,14.22A0.18,0.18 0,0 1,13.03 14.22L13.03,11.22A0.18,0.18 0,0 1,13.39 11.22zM14.55,9.78H17.74a0.12,0.12 0,0 1,0.12 0.12V10.49a0.12,0.12 0,0 1,-0.12 0.12H14.55a0.12,0.12 0,0 1,-0.12 -0.12V9.9a0.12,0.12 0,0 1,0.12 -0.12zM18.37,9.78H21.57a0.12,0.12 0,0 1,0.12 0.12V10.49a0.12,0.12 0,0 1,-0.12 0.12H18.37a0.12,0.12 0,0 1,-0.12 -0.12V9.9a0.12,0.12 0,0 1,0.12 -0.12zM14.9,13.11a1.25,1.25 0,1 0,2.5 0a1.25,1.25 0,1 0,-2.5 0zM18.72,13.11a1.25,1.25 0,1 0,2.5 0a1.25,1.25 0,1 0,-2.5 0z" />
+</vector>
