@@ -96,6 +96,9 @@ public final class TaperedCarouselView extends View {
     /** Animated slide offset in slot units (decays smoothly toward 0 after each Left/Right step). */
     private float slideOffset = 0f;
     private ValueAnimator slideAnimator;
+    /** Non-null while the Games row shows the light ribbon, which draws the icons itself. */
+    private LightRibbonView ribbon;
+    private CarouselSlide ribbonSlide = CarouselSlide.at(0);
     private String emptyMessage = "";
     private boolean reorderMode = false;
     private boolean longPressConsumed = false;
@@ -174,8 +177,36 @@ public final class TaperedCarouselView extends View {
         } else {
             selectedIndex = Math.max(0, Math.min(initialIndex, items.size() - 1));
         }
+        if (ribbon != null) ribbon.setTiles(items);
+        restRibbon();
         invalidate();
         notifyFocusedItem();
+    }
+
+    /** Hand the row over to the light ribbon, or pass null for the normal cards. Call before setItems. */
+    public void setRibbon(LightRibbonView newRibbon) {
+        if (ribbon == newRibbon) return;
+        ribbon = newRibbon;
+        updateRibbonGeometry();
+        invalidate();
+    }
+
+    private void restRibbon() {
+        ribbonSlide = CarouselSlide.at(selectedIndex);
+        if (ribbon != null) ribbon.setSlide(ribbonSlide);
+    }
+
+    private void updateRibbonGeometry() {
+        if (ribbon == null || getWidth() == 0) return;
+        float availW = getWidth() - getPaddingLeft() - getPaddingRight();
+        float centerW = CarouselMath.computeCenterCardWidth(availW, cardGap, focusStrokeWidth * 2f);
+        ribbon.setSlotOffsets(RibbonMath.slotOffsetsPercent(centerW, cardGap, getRootView().getWidth()));
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        super.onLayout(changed, left, top, right, bottom);
+        if (changed) updateRibbonGeometry();
     }
 
     public HomeItem getSelectedItem() {
@@ -197,6 +228,7 @@ public final class TaperedCarouselView extends View {
         }
         slideOffset = 0f;
         selectedIndex = clamped;
+        restRibbon();
         invalidate();
         notifyFocusedItem();
     }
@@ -291,6 +323,7 @@ public final class TaperedCarouselView extends View {
         float centerW = CarouselMath.computeCenterCardWidth(availW, cardGap, focusStrokeWidth * 2f);
         float centerH = Math.min(144f * dp, Math.max(108f * dp, centerW * CARD_ASPECT_HEIGHT_RATIO));
         float centerY = getPaddingTop() + focusStrokeWidth + centerH * 0.5f;
+        if (ribbon != null) return; // The ribbon draws the icons, and the hero title names the console.
         float glowModeScale = effFrosted ? 1.0f : 0.5f;
 
         // Pass 1: Draw wider, fainter console glow halos behind ALL cards so color spills past edges
@@ -649,6 +682,10 @@ public final class TaperedCarouselView extends View {
         }
         int next = CarouselMath.stepIndex(selectedIndex, items.size(), delta);
         if (next == selectedIndex) return;
+        if (ribbon != null) {
+            stepRibbon(next, delta);
+            return;
+        }
         selectedIndex = next;
         notifyFocusedItem();
 
@@ -662,6 +699,13 @@ public final class TaperedCarouselView extends View {
             invalidate();
         });
         slideAnimator.start();
+    }
+
+    private void stepRibbon(int next, int delta) {
+        ribbonSlide = ribbonSlide.stepTo(next, delta, items.size(), System.nanoTime());
+        ribbon.setSlide(ribbonSlide);
+        selectedIndex = next;
+        notifyFocusedItem();
     }
 
     @Override

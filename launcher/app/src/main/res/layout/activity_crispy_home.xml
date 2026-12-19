@@ -35,6 +35,14 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
+    <!-- Light ribbon of the Games row; covers the backdrop while that row is shown -->
+    <com.crispy.launcher.home.LightRibbonView
+        android:id="@+id/crispy_light_ribbon"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:alpha="0"
+        android:visibility="invisible" />
+
     <!-- Safe-area content container -->
     <RelativeLayout
         android:id="@+id/crispy_content"

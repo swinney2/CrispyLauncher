@@ -66,6 +66,7 @@ import java.util.Map;
 public final class CrispyHomeController {
 
     private static final long BACKDROP_FADE_MS = 220L;
+    private static final long RIBBON_FADE_MS = 260L;
     private static final String REORDER_HINT = "Moving \u00B7 Left/Right to reorder \u00B7 OK or Back when done";
 
     private final Activity activity;
@@ -75,6 +76,9 @@ public final class CrispyHomeController {
     private final View backdropTint;
     private final BackdropOverlayView backdropOverlayView;
     private final CrossfadeBackdropHelper backdropHelper;
+    private final View[] backdropLayers;
+    private final LightRibbonView lightRibbon;
+    private boolean ribbonShown = false;
     private final GlassLightSource glassLightSource = new GlassLightSource();
     private final ViewGroup mainContent;
     private final TextView headerClock;
@@ -135,6 +139,9 @@ public final class CrispyHomeController {
         ImageView backdropImageFront = activity.findViewById(R.id.crispy_backdrop_image);
         backdropHelper = new CrossfadeBackdropHelper(backdropImageBack, backdropImageFront);
         backdropHelper.setGlassLightSource(glassLightSource);
+        backdropLayers = new View[]{backdropTint, backdropImageBack, backdropImageFront, backdropOverlayView};
+        lightRibbon = activity.findViewById(R.id.crispy_light_ribbon);
+        lightRibbon.setFailureListener(this::onRibbonFailed);
         android.util.DisplayMetrics dm = activity.getResources().getDisplayMetrics();
         glassLightSource.setScreenSize(dm.widthPixels, dm.heightPixels);
         glassLightSource.updateSettings(settingsStore);
@@ -301,6 +308,7 @@ public final class CrispyHomeController {
         backdropOverlay.setGlassLightSource(glassLightSource);
 
         initRows();
+        lightRibbon.setTiles(rowData.get(HomeRow.GAMES));
         buildRowSwitcher();
         wireHeaderButtons();
         wireCarousel();
@@ -320,7 +328,12 @@ public final class CrispyHomeController {
         }
     }
 
+    public void onDestroy() {
+        lightRibbon.release();
+    }
+
     public void onResume() {
+        lightRibbon.setPaused(false);
         GameCatalog.observe(catalogRefresh);
         updateClock();
         if (!clockReceiverRegistered) {
@@ -340,6 +353,7 @@ public final class CrispyHomeController {
             List<HomeRow> visible = settingsStore.getVisibleRows();
             if (!visible.contains(activeRow)) {
                 activeRow = visible.get(0);
+                applyRibbonForActiveRow();
             }
             reloadAllRowsPreservingSelection();
             updateRowTabStyling();
@@ -347,6 +361,7 @@ public final class CrispyHomeController {
     }
 
     public void onPause() {
+        lightRibbon.setPaused(true);
         GameCatalog.remove(catalogRefresh);
         if (clockReceiverRegistered) {
             activity.unregisterReceiver(clockReceiver);
@@ -809,6 +824,8 @@ public final class CrispyHomeController {
     }
 
     public void openBackdropPreview() {
+        // The Games row has no backdrop art to preview.
+        if (activeRow == HomeRow.GAMES) selectRow(HomeRow.APPS, false);
         applyAppearanceSettings();
         backdropOverlay.show();
     }
@@ -916,6 +933,7 @@ public final class CrispyHomeController {
         }
         activeRow = row;
         updateRowTabStyling();
+        applyRibbonForActiveRow();
 
         List<HomeItem> items = rowData.get(activeRow);
         int idx = savedRowIndex.containsKey(activeRow) ? savedRowIndex.get(activeRow) : 0;
@@ -924,6 +942,37 @@ public final class CrispyHomeController {
         if (!fromTabFocus && !carousel.hasFocus()) {
             carousel.requestFocus();
         }
+    }
+
+    /** The Games row shows the light ribbon; every other row shows cards over the backdrop. */
+    private void applyRibbonForActiveRow() {
+        boolean show = activeRow == HomeRow.GAMES && !lightRibbon.hasFailed();
+        carousel.setRibbon(show ? lightRibbon : null);
+        if (show == ribbonShown) return;
+        ribbonShown = show;
+
+        for (View layer : backdropLayers) layer.setVisibility(View.VISIBLE);
+        lightRibbon.setVisibility(View.VISIBLE);
+        lightRibbon.animate().alpha(show ? 1f : 0f).setDuration(RIBBON_FADE_MS).withEndAction(() -> {
+            // Whatever is fully covered or fully faded costs nothing from here on.
+            if (show) {
+                for (View layer : backdropLayers) layer.setVisibility(View.INVISIBLE);
+            } else {
+                lightRibbon.setVisibility(View.INVISIBLE);
+            }
+        });
+        carousel.setAlpha(0f);
+        carousel.animate().alpha(1f).setDuration(RIBBON_FADE_MS);
+    }
+
+    private void onRibbonFailed() {
+        if (!ribbonShown) return;
+        lightRibbon.animate().cancel();
+        lightRibbon.setVisibility(View.INVISIBLE);
+        ribbonShown = false;
+        for (View layer : backdropLayers) layer.setVisibility(View.VISIBLE);
+        carousel.setRibbon(null);
+        carousel.setItems(rowData.get(activeRow), carousel.getSelectedIndex(), activeRow.emptyHint);
     }
 
     private void updateRowTabStyling() {
@@ -1012,6 +1061,10 @@ public final class CrispyHomeController {
                     artBmp = topNuvio.artworkBitmap;
                 }
             }
+        } else if (ribbonShown) {
+            // The light ribbon is the backdrop, so no game art is loaded for this row.
+            artBmp = null;
+            tintColor = defaultBackdropColor;
         } else if (item.kind == HomeItem.Kind.CONSOLE) {
             // Drive console backdrop from last-played game (or featured game in that console) matching Screen 02
             ConsolePlatform cp = ConsolePlatform.fromId(item.id);
