@@ -24,6 +24,11 @@
         android:contentDescription="@null"
         android:scaleType="centerCrop" />
 
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#A0000000" />
+
     <!-- Light ribbon of the Games row; covers the backdrop while that row is shown -->
     <com.crispy.launcher.home.LightRibbonView
         android:id="@+id/crispy_light_ribbon"

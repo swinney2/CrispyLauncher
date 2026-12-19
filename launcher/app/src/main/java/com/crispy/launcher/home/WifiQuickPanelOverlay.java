@@ -71,21 +71,27 @@ public final class WifiQuickPanelOverlay {
         NetworkStatus status = readNetworkStatus(activity);
 
         FrameLayout scrim = new FrameLayout(activity);
-        scrim.setBackgroundColor(0x66000000);
+        scrim.setBackgroundColor(0xB8000000);
         scrim.setClickable(true);
         scrim.setOnClickListener(v -> dismiss());
 
+        FrameLayout panelHost = new OneLightPanelLayout(activity);
+        CrispyGlassSurface.applyPanel(panelHost, activity,
+                new com.crispy.launcher.settings.SettingsPrefsStore(activity), glassLightSource);
+        panelHost.setClipToOutline(true);
+        FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(
+                Math.round(350f * dp), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+        scrim.addView(panelHost, plp);
+
+        OneLightGlowLayerView glow = new OneLightGlowLayerView(activity);
+        panelHost.addView(glow, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         LinearLayout panel = new LinearLayout(activity);
         panel.setOrientation(LinearLayout.VERTICAL);
-        CrispyGlassSurface.applyPanel(panel, activity, new com.crispy.launcher.settings.SettingsPrefsStore(activity), glassLightSource);
-        int pad = Math.round(18f * dp);
+        int pad = Math.round(22f * dp);
         panel.setPadding(pad, pad, pad, Math.round(16f * dp));
-
-        FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(
-                Math.round(310f * dp), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END | Gravity.TOP);
-        plp.topMargin = Math.round(78f * dp);
-        plp.rightMargin = Math.round(48f * dp);
-        scrim.addView(panel, plp);
+        panelHost.addView(panel, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         // Header: Wi-Fi icon + "Network" / "Wi-Fi"
         LinearLayout header = new LinearLayout(activity);
@@ -106,8 +112,6 @@ public final class WifiQuickPanelOverlay {
         header.addView(headerTitle, hlp);
         panel.addView(header);
 
-        addDivider(panel);
-
         // Primary connection info
         TextView primaryLine = new TextView(activity);
         primaryLine.setText(status.primaryLine);
@@ -123,14 +127,14 @@ public final class WifiQuickPanelOverlay {
         slp.bottomMargin = Math.round(12f * dp);
         panel.addView(secondaryLine, slp);
 
-        addDivider(panel);
-
         // Action row: Network settings >
         LinearLayout settingsBtn = new LinearLayout(activity);
         settingsBtn.setId(View.generateViewId());
         settingsBtn.setOrientation(LinearLayout.HORIZONTAL);
         settingsBtn.setGravity(Gravity.CENTER_VERTICAL);
-        CrispyGlassSurface.applyMenuRow(settingsBtn, activity, new com.crispy.launcher.settings.SettingsPrefsStore(activity), glassLightSource);
+        settingsBtn.setOnFocusChangeListener((view, hasFocus) -> {
+            if (hasFocus) glow.focusOn(view, OneLightGlowDrawable.Preset.MENU, 0xFFB9D3FF);
+        });
         settingsBtn.setFocusable(true);
         settingsBtn.setClickable(true);
         settingsBtn.setPadding(Math.round(12f * dp), 0, Math.round(12f * dp), 0);
@@ -145,11 +149,6 @@ public final class WifiQuickPanelOverlay {
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         blp.leftMargin = Math.round(12f * dp);
         settingsBtn.addView(btnLabel, blp);
-
-        TextView chevron = new TextView(activity);
-        chevron.setText("\u203A");
-        chevron.setTextAppearance(R.style.TextAppearance_Crispy_SectionTitle);
-        settingsBtn.addView(chevron);
 
         settingsBtn.setNextFocusLeftId(settingsBtn.getId());
         settingsBtn.setNextFocusRightId(settingsBtn.getId());
@@ -189,15 +188,6 @@ public final class WifiQuickPanelOverlay {
         overlayHost.setVisibility(View.GONE);
         backgroundContent.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
         if (notify && callback != null) callback.onDismissed();
-    }
-
-    private void addDivider(LinearLayout parent) {
-        View d = new View(activity);
-        d.setBackgroundResource(R.color.crispy_color_divider);
-        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, Math.round(1f * dp));
-        dlp.bottomMargin = Math.round(12f * dp);
-        parent.addView(d, dlp);
     }
 
     private void openWifiSettings() {

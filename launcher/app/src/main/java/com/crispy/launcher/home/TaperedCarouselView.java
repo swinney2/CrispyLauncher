@@ -306,7 +306,7 @@ public final class TaperedCarouselView extends View {
             int index = CarouselMath.resolveSlotIndex(selectedIndex, slot, items.size());
             if (index < 0) continue;
             HomeItem item = items.get(index);
-            int tint = item.consoleGlowColor != 0 ? item.consoleGlowColor : item.backdropTintColor;
+            int tint = item.consoleGlowColor != 0 ? item.consoleGlowColor : railTint(item);
             Bitmap art = item.artworkBitmap;
             if (art != null && !art.isRecycled() && art.getConfig() != Bitmap.Config.HARDWARE) {
                 // Sample a few points once when artwork changes, outside the drawing loop.
@@ -326,6 +326,21 @@ public final class TaperedCarouselView extends View {
                     Color.red(tint) * 255 / peak, Color.green(tint) * 255 / peak, Color.blue(tint) * 255 / peak);
             railColors.put(item, new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
         }
+    }
+
+    private static int railTint(HomeItem item) {
+        if (item.kind == HomeItem.Kind.APP && item.packageName != null) {
+            switch (item.packageName) {
+                case "com.nuvio.tv": return 0xFF3B9EC4;
+                case "com.google.android.youtube.tv": return 0xFFE0322F;
+                case "com.spotify.tv.android": return 0xFF1DB954;
+                case "com.audible.application": return 0xFFF0921E;
+                case "com.android.vending": return 0xFF3E7BE0;
+                case "com.explusalpha.Snes9xPlus": return 0xFF8E6BD0;
+                default: break;
+            }
+        }
+        return item.backdropTintColor;
     }
 
     public List<HomeItem> getItemsSnapshot() {
@@ -409,7 +424,7 @@ public final class TaperedCarouselView extends View {
             if (item.artworkBitmap != null && !item.artworkBitmap.isRecycled()) {
                 // Sharp artwork cards keep their clean rounded crop with the wider, fainter shadow.
                 CrispyGlassSurface.drawShadowOnly(canvas, cardRect, r, dp, artFade, false, glassScratch);
-                drawArtworkCardContent(canvas, item, cardRect, r, scale, artFade, true);
+                drawArtworkCardContent(canvas, item, cardRect, r, scale, artFade, true, 0f);
             } else {
                 CrispyGlassSurface.drawGlassRect(canvas, cardRect, r, dp, false, cardFill, glassFade,
                         false, focusStrokeWidth, glassScratch);
@@ -441,6 +456,7 @@ public final class TaperedCarouselView extends View {
     private void drawOneLightRail(Canvas canvas, float centerX, float centerY, float centerW,
             float centerH, boolean focused) {
         float railWidth = getRootView().getWidth();
+        centerY += railWidth * 0.014f;
         for (int pass = 0; pass < 2; pass++) {
             for (int slot : OUTSIDE_IN_SLOTS) {
                 int index = CarouselMath.resolveSlotIndex(selectedIndex, slot, items.size());
@@ -462,7 +478,7 @@ public final class TaperedCarouselView extends View {
                     shaderMatrix.postTranslate(x, centerY);
                     railLight.setLocalMatrix(shaderMatrix);
                     railLightPaint.setColorFilter(railColors.get(item));
-                    float strength = (hasArt ? OneLightTokens.CARD_BLEED : 0.34f)
+                    float strength = (hasArt ? OneLightTokens.CARD_BLEED * 1.5f : 0.48f)
                             * (focused ? 1f : 0.72f);
                     railLightPaint.setAlpha(Math.round(255f * alpha * strength));
                     canvas.drawRect(x - width, centerY - height, x + width, centerY + height, railLightPaint);
@@ -473,7 +489,9 @@ public final class TaperedCarouselView extends View {
                     float height = width * CARD_ASPECT_HEIGHT_RATIO;
                     cardRect.set(x - width * 0.5f, centerY - height * 0.5f,
                             x + width * 0.5f, centerY + height * 0.5f);
-                    drawArtworkCardContent(canvas, item, cardRect, cardRadius * scale, scale, alpha, false);
+                    float melt = OneLightTokens.CARD_MELT + Math.min(1f, distance)
+                            * (OneLightTokens.CARD_MELT_SIDES - OneLightTokens.CARD_MELT);
+                    drawArtworkCardContent(canvas, item, cardRect, cardRadius * scale, scale, alpha, false, melt);
                 } else if (item.icon != null) {
                     float size = railWidth * 0.103f * OneLightTokens.FILLED_ICON_SIZE * scale;
                     float y = centerY - railWidth * 0.00816f * scale;
@@ -481,20 +499,27 @@ public final class TaperedCarouselView extends View {
                             Math.round(x + size * 0.5f), Math.round(y + size * 0.5f));
                     item.icon.setBounds(iconBounds);
                     item.icon.setAlpha(Math.round(255f * alpha));
+                    ColorFilter previous = item.icon.getColorFilter();
+                    item.icon.setColorFilter(railColors.get(item));
                     item.icon.draw(canvas);
+                    item.icon.setColorFilter(previous);
                 }
             }
         }
     }
 
     private void drawArtworkCardContent(Canvas canvas, HomeItem item, RectF rect, float radius,
-            float scale, float alpha, boolean showLabel) {
+            float scale, float alpha, boolean showLabel, float melt) {
         Bitmap bmp = item.artworkBitmap;
         int contentAlpha = Math.round(255f * alpha);
 
         canvas.save();
         clipPath.reset();
-        clipPath.addRoundRect(rect, radius, radius, Path.Direction.CW);
+        if (melt > 0f) {
+            traceArtworkEdge(rect, radius, melt);
+        } else {
+            clipPath.addRoundRect(rect, radius, radius, Path.Direction.CW);
+        }
         canvas.clipPath(clipPath);
 
         float bmpAspect = (float) bmp.getWidth() / Math.max(1, bmp.getHeight());
@@ -597,6 +622,46 @@ public final class TaperedCarouselView extends View {
         }
 
         canvas.restore();
+    }
+
+    private void traceArtworkEdge(RectF rect, float radius, float melt) {
+        float ripple = rect.height() * OneLightTokens.CARD_RIPPLE * melt * 0.11f;
+        float left = rect.left + ripple;
+        float right = rect.right - ripple;
+        float top = rect.top + ripple;
+        float bottom = rect.bottom - ripple;
+        float horizontal = right - left - 2f * radius;
+        float vertical = bottom - top - 2f * radius;
+        clipPath.moveTo(left + radius, top);
+        for (int i = 1; i < 16; i++) {
+            float t = i / 16f;
+            clipPath.lineTo(left + radius + horizontal * t,
+                    top + (float) Math.sin(t * 7f * Math.PI) * ripple);
+        }
+        clipPath.lineTo(right - radius, top);
+        clipPath.quadTo(right, top, right, top + radius);
+        for (int i = 1; i < 12; i++) {
+            float t = i / 12f;
+            clipPath.lineTo(right + (float) Math.sin(t * 5f * Math.PI) * ripple,
+                    top + radius + vertical * t);
+        }
+        clipPath.lineTo(right, bottom - radius);
+        clipPath.quadTo(right, bottom, right - radius, bottom);
+        for (int i = 1; i < 16; i++) {
+            float t = i / 16f;
+            clipPath.lineTo(right - radius - horizontal * t,
+                    bottom + (float) Math.sin(t * 9f * Math.PI) * ripple);
+        }
+        clipPath.lineTo(left + radius, bottom);
+        clipPath.quadTo(left, bottom, left, bottom - radius);
+        for (int i = 1; i < 12; i++) {
+            float t = i / 12f;
+            clipPath.lineTo(left + (float) Math.sin(t * 7f * Math.PI) * ripple,
+                    bottom - radius - vertical * t);
+        }
+        clipPath.lineTo(left, top + radius);
+        clipPath.quadTo(left, top, left + radius, top);
+        clipPath.close();
     }
 
     /**

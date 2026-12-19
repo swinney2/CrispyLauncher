@@ -106,7 +106,9 @@ public final class AppContextMenuOverlay {
         for (View row : new View[]{btnOpen, btnFav, btnMove, btnHide, btnInfo}) {
             if (row != null) {
                 row.setBackground(null);
+                row.setAlpha(OneLightTokens.QUIET_ALPHA);
                 row.setOnFocusChangeListener((v, hasFocus) -> {
+                    v.setAlpha(hasFocus ? 1f : OneLightTokens.QUIET_ALPHA);
                     if (hasFocus && menuGlow != null) {
                         menuGlow.focusOn(v, OneLightGlowDrawable.Preset.MENU, menuColor);
                     }

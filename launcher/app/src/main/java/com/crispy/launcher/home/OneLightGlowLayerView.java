@@ -105,12 +105,12 @@ public final class OneLightGlowLayerView extends View {
             // Slightly bias menu glow toward the left icon/text side like solidMenu() in app.js
             newCx = (targetLoc[0] - selfLoc[0]) + w * 0.38f;
         } else if (preset == OneLightGlowDrawable.Preset.ACTION) {
-            newHalfW = Math.max(w * 0.85f, getWidth() * 0.28f);
-            newHalfH = Math.max(h * 1.85f, getHeight() * 0.16f);
+            newHalfW = Math.max(w * 0.85f, getWidth() * 0.65f);
+            newHalfH = Math.max(h * 1.85f, getHeight() * preset.height * 1.55f);
         } else {
             // SMALL (tabs and header buttons)
-            newHalfW = Math.max(w * 1.85f, getHeight() * 0.16f);
-            newHalfH = Math.max(h * 1.85f, getHeight() * 0.10f);
+            newHalfW = Math.max(w * 1.4f, getWidth() * preset.spotWidth * 2.6f);
+            newHalfH = Math.max(h * 1.85f, getHeight() * preset.height * 1.7f);
         }
 
         if (!hasPosition || immediate) {
@@ -229,6 +229,11 @@ public final class OneLightGlowLayerView extends View {
     }
 
     @Override
+    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        setMeasuredDimension(resolveSize(0, widthMeasureSpec), resolveSize(0, heightMeasureSpec));
+    }
+
+    @Override
     protected void onDraw(Canvas canvas) {
         if (alpha <= 0.005f || bitmap == null || bitmap.isRecycled()) return;
         dstRect.set(cx - halfW, cy - halfH, cx + halfW, cy + halfH);
@@ -269,7 +274,8 @@ public final class OneLightGlowLayerView extends View {
                 float ax = Math.abs(nx);
                 float winX = smoothstep(1f, 0.45f, ax);
                 float spot = (float) Math.exp(-(nx * nx * 6.5 + ny * ny * 8.5));
-                float tail = (float) Math.exp(-ax * 3.0) * sideBand * preset.sides;
+                float tail = (float) Math.exp(-ax * (preset == OneLightGlowDrawable.Preset.ACTION ? 1.5 : 3.0))
+                        * sideBand * preset.sides;
                 float window = winX * winY;
                 float intensity = clamp01((spot * 0.85f + tail) * strength * window);
                 if (intensity <= 0.001f) {
@@ -287,9 +293,9 @@ public final class OneLightGlowLayerView extends View {
                     pixels[y * TEX_W + x] = 0;
                     continue;
                 }
-                int ir = Math.round(outR * ia);
-                int ig = Math.round(outG * ia);
-                int ib = Math.round(outB * ia);
+                int ir = Math.round(outR * 255f);
+                int ig = Math.round(outG * 255f);
+                int ib = Math.round(outB * 255f);
                 pixels[y * TEX_W + x] = (ia << 24) | (ir << 16) | (ig << 8) | ib;
             }
         }

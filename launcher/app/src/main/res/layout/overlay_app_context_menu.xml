@@ -3,17 +3,16 @@
     android:id="@+id/crispy_app_menu_scrim"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#80000000"
+    android:background="#B8000000"
     android:clickable="true"
     android:focusable="false">
 
     <!-- Compact centered panel floating cleanly above the row switcher, matching Screen 12 -->
-    <FrameLayout
+    <com.crispy.launcher.home.OneLightPanelLayout
         android:id="@+id/crispy_app_menu_panel"
         android:layout_width="340dp"
         android:layout_height="wrap_content"
-        android:layout_gravity="center_horizontal|top"
-        android:layout_marginTop="24dp"
+        android:layout_gravity="center"
         android:background="@drawable/crispy_modal_panel_bg">
 
         <com.crispy.launcher.home.OneLightGlowLayerView
@@ -57,12 +56,6 @@
                 android:maxLines="1"
                 android:textAppearance="@style/TextAppearance.Crispy.SectionTitle" />
         </LinearLayout>
-
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:layout_marginBottom="10dp"
-            android:background="@color/crispy_color_divider" />
 
         <!-- Action 1: Open app -->
         <LinearLayout
@@ -205,5 +198,5 @@
                 android:textAppearance="@style/TextAppearance.Crispy.Body" />
         </LinearLayout>
     </LinearLayout>
-    </FrameLayout>
+    </com.crispy.launcher.home.OneLightPanelLayout>
 </FrameLayout>

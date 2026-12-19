@@ -3,19 +3,24 @@ package com.crispy.launcher.search;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
-import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.view.WindowManager;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.ImageButton;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
+import android.util.TypedValue;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -24,12 +29,16 @@ import com.crispy.launcher.apps.AppPrefsStore;
 import com.crispy.launcher.games.GameEntry;
 import com.crispy.launcher.games.GameLibraryStore;
 import com.crispy.launcher.games.LemuroidLauncher;
-import com.crispy.launcher.home.CrispyGlassSurface;
 import com.crispy.launcher.home.HomeItem;
+import com.crispy.launcher.home.OneLightTokens;
+import com.crispy.launcher.home.TaperedCarouselView;
+import com.crispy.launcher.media.ArtPreloader;
 import com.gathin.tvhome.R;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 
 /**
@@ -41,16 +50,17 @@ public final class CrispySearchActivity extends Activity {
     private AppPrefsStore appPrefs;
     private GameLibraryStore gameStore;
 
-    private List<HomeItem> allApps = new ArrayList<>();
-    private List<GameEntry> allGames = new ArrayList<>();
-
+    private final List<HomeItem> catalog = new ArrayList<>();
+    private final Map<String, GameEntry> gamesById = new HashMap<>();
+    private final Map<String, HomeItem> resultsById = new HashMap<>();
+    private List<GameEntry> displayedGames = new ArrayList<>();
     private EditText searchInput;
-    private LinearLayout resultsList;
-    private TextView resultsHeading;
+    private TaperedCarouselView results;
+    private TextView selectionTitle;
+    private TextView selectionSubtitle;
+    private boolean imeVisible;
+    private int fullHeight;
     private float dp;
-    private com.crispy.launcher.settings.SettingsPrefsStore glassSettings;
-    private final com.crispy.launcher.home.GlassLightSource glassLight =
-            new com.crispy.launcher.home.GlassLightSource();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -59,9 +69,15 @@ public final class CrispySearchActivity extends Activity {
         appPrefs = new AppPrefsStore(this);
         gameStore = new GameLibraryStore(this);
 
-        allApps = AppCatalog.loadVisibleApps(this, appPrefs);
-        allGames = gameStore.getAllGames();
-
+        for (GameEntry game : gameStore.getAllGames()) {
+            gamesById.put(game.id, game);
+            catalog.add(new HomeItem(game.id, HomeItem.Kind.GAME, game.title, game.platform.displayName,
+                    null, getDrawable(game.platform.iconRes), game.platform.backdropTint));
+        }
+        catalog.addAll(AppCatalog.loadVisibleApps(this, appPrefs));
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+                | WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
         buildUi();
         updateResults("");
         searchInput.post(searchInput::requestFocus);
@@ -79,197 +95,168 @@ public final class CrispySearchActivity extends Activity {
     private void buildUi() {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
+        root.setGravity(Gravity.CENTER_HORIZONTAL);
         root.setBackgroundResource(R.color.crispy_color_bg);
-        int padH = Math.round(48f * dp);
-        int padV = Math.round(28f * dp);
-        root.setPadding(padH, padV, padH, padV);
 
-        // Header: Back + Search title
-        LinearLayout header = new LinearLayout(this);
-        header.setOrientation(LinearLayout.HORIZONTAL);
-        header.setGravity(Gravity.CENTER_VERTICAL);
+        FrameLayout header = new FrameLayout(this);
+        int headerEdge = Math.round(24f * dp);
+        header.setPadding(headerEdge, 0, headerEdge, 0);
+        int controlSize = Math.round(44f * dp);
 
-        glassSettings = new com.crispy.launcher.settings.SettingsPrefsStore(this);
-        glassLight.updateSettings(glassSettings);
-
-        ImageButton btnBack = new ImageButton(this);
-        btnBack.setId(View.generateViewId());
-        btnBack.setImageResource(R.drawable.ic_crispy_back);
-        CrispyGlassSurface.applyHeaderButton(btnBack, this, glassSettings, glassLight);
-        btnBack.setContentDescription(getString(R.string.crispy_back));
-        btnBack.setPadding(Math.round(9f * dp), Math.round(9f * dp), Math.round(9f * dp), Math.round(9f * dp));
-        btnBack.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        btnBack.setFocusable(true);
-        btnBack.setOnClickListener(v -> finish());
-        header.addView(btnBack, new LinearLayout.LayoutParams(Math.round(38f * dp), Math.round(38f * dp)));
-
-        TextView title = new TextView(this);
-        title.setText(R.string.crispy_search);
-        title.setTextAppearance(R.style.TextAppearance_Crispy_SectionTitle);
-        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        tlp.leftMargin = Math.round(14f * dp);
-        header.addView(title, tlp);
-        root.addView(header);
-
-        // Search input bar (uses system TV keyboard, no fake voice button)
-        LinearLayout bar = new LinearLayout(this);
-        bar.setOrientation(LinearLayout.HORIZONTAL);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
-        CrispyGlassSurface.applyCardFrame(bar, this, glassSettings, glassLight);
-        bar.setPadding(Math.round(16f * dp), Math.round(6f * dp), Math.round(16f * dp), Math.round(6f * dp));
-        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, Math.round(52f * dp));
-        blp.topMargin = Math.round(18f * dp);
-
-        ImageView searchIcon = new ImageView(this);
-        searchIcon.setImageResource(R.drawable.ic_crispy_search);
-        bar.addView(searchIcon, new LinearLayout.LayoutParams(Math.round(20f * dp), Math.round(20f * dp)));
+        ImageButton back = new ImageButton(this);
+        back.setId(View.generateViewId());
+        back.setImageResource(R.drawable.ic_crispy_back);
+        back.setBackgroundResource(R.drawable.crispy_header_button_bg);
+        back.setContentDescription(getString(R.string.crispy_back));
+        back.setOnClickListener(v -> finish());
+        header.addView(back, new FrameLayout.LayoutParams(controlSize, controlSize,
+                Gravity.START | Gravity.CENTER_VERTICAL));
 
         searchInput = new EditText(this);
         searchInput.setId(View.generateViewId());
         searchInput.setHint(R.string.crispy_search_hint);
-        searchInput.setHintTextColor(getResources().getColor(R.color.crispy_color_text_muted, null));
         searchInput.setTextColor(getResources().getColor(R.color.crispy_color_text_primary, null));
-        searchInput.setTypeface(getResources().getFont(R.font.inter_regular));
-        searchInput.setTextSize(16f);
+        searchInput.setTypeface(getResources().getFont(R.font.asap_regular));
+        searchInput.setTextSize(28f);
         searchInput.setBackground(null);
         searchInput.setSingleLine(true);
-        searchInput.setFocusable(true);
-        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
-        ilp.leftMargin = Math.round(12f * dp);
-        bar.addView(searchInput, ilp);
-        root.addView(bar, blp);
+        searchInput.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+        searchInput.setGravity(Gravity.CENTER_VERTICAL);
+        Drawable icon = getDrawable(R.drawable.ic_crispy_search);
+        if (icon != null) {
+            int iconSize = Math.round(26f * dp);
+            icon.setBounds(0, 0, iconSize, iconSize);
+            searchInput.setCompoundDrawablesRelative(icon, null, null, null);
+            searchInput.setCompoundDrawablePadding(Math.round(16f * dp));
+        }
+        header.addView(searchInput, new FrameLayout.LayoutParams(-2, controlSize, Gravity.CENTER));
+        root.addView(header, new LinearLayout.LayoutParams(-1, Math.round(98f * dp)));
 
-        btnBack.setNextFocusDownId(searchInput.getId());
-        searchInput.setNextFocusUpId(btnBack.getId());
+        LinearLayout hero = new LinearLayout(this);
+        hero.setOrientation(LinearLayout.VERTICAL);
+        hero.setGravity(Gravity.CENTER);
+        selectionTitle = new TextView(this);
+        selectionTitle.setTextAppearance(R.style.TextAppearance_Crispy_HeroTitle);
+        selectionTitle.setGravity(Gravity.CENTER);
+        selectionTitle.setMaxLines(1);
+        selectionTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        selectionTitle.setPadding(headerEdge, 0, headerEdge, 0);
+        hero.addView(selectionTitle, new LinearLayout.LayoutParams(-1, -2));
+        selectionSubtitle = new TextView(this);
+        selectionSubtitle.setTextAppearance(R.style.TextAppearance_Crispy_HeroSubtitle);
+        selectionSubtitle.setAlpha(OneLightTokens.SUBTITLE_ALPHA);
+        hero.addView(selectionSubtitle);
+        root.addView(hero, new LinearLayout.LayoutParams(-1, 0, 1f));
 
-        // Results panel
-        LinearLayout resultsPanel = new LinearLayout(this);
-        resultsPanel.setOrientation(LinearLayout.VERTICAL);
-        CrispyGlassSurface.applyPanel(resultsPanel, this, glassSettings, glassLight);
-        int rPad = Math.round(18f * dp);
-        resultsPanel.setPadding(rPad, rPad, rPad, rPad);
-        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
-        rlp.topMargin = Math.round(16f * dp);
+        results = new TaperedCarouselView(this);
+        results.setId(View.generateViewId());
+        results.setOneLightRail();
+        LinearLayout.LayoutParams railParams = new LinearLayout.LayoutParams(-1, -2);
+        railParams.bottomMargin = Math.round(35f * dp);
+        root.addView(results, railParams);
+        back.setNextFocusRightId(searchInput.getId());
+        searchInput.setNextFocusLeftId(back.getId());
+        searchInput.setNextFocusDownId(results.getId());
+        results.setNextFocusUpId(searchInput.getId());
+        results.setListener(new TaperedCarouselView.Listener() {
+            @Override public void onFocusChangedItem(HomeItem item) { showSelection(item); }
+            @Override public void onNavigateUp() { searchInput.requestFocus(); }
+            @Override public void onActivateItem(HomeItem item) {
+                GameEntry game = gamesById.get(item.id);
+                if (game != null) LemuroidLauncher.launchGame(CrispySearchActivity.this, game, gameStore);
+                else launchApp(item);
+            }
+            @Override public void onContextMenu(HomeItem item) {}
+            @Override public void onReorderItem(int from, int to) {}
+            @Override public void onReorderFinished() {}
+        });
 
-        resultsHeading = new TextView(this);
-        resultsHeading.setTextAppearance(R.style.TextAppearance_Crispy_SectionTitle);
-        resultsPanel.addView(resultsHeading);
-
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFocusable(false);
-        LinearLayout.LayoutParams sclp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
-        sclp.topMargin = Math.round(12f * dp);
-
-        resultsList = new LinearLayout(this);
-        resultsList.setOrientation(LinearLayout.VERTICAL);
-        scroll.addView(resultsList);
-        resultsPanel.addView(scroll, sclp);
-        root.addView(resultsPanel, rlp);
-
+        searchInput.setOnEditorActionListener((v, action, event) -> {
+            if (action != EditorInfo.IME_ACTION_SEARCH) return false;
+            getSystemService(InputMethodManager.class).hideSoftInputFromWindow(v.getWindowToken(), 0);
+            if (!resultsById.isEmpty()) results.requestFocus();
+            return true;
+        });
         searchInput.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
-                updateResults(s != null ? s.toString() : "");
+                updateResults(s.toString());
             }
             @Override public void afterTextChanged(Editable s) {}
         });
 
+        Rect visibleFrame = new Rect();
+        Runnable updateKeyboardLayout = () -> {
+            int height = root.getHeight();
+            if (height <= 0) return;
+            fullHeight = Math.max(fullHeight, height);
+            root.getWindowVisibleDisplayFrame(visibleFrame);
+            WindowInsets insets = root.getRootWindowInsets();
+            boolean keyboard = fullHeight - height > Math.round(80f * dp)
+                    || height - visibleFrame.height() > Math.round(80f * dp)
+                    || (Build.VERSION.SDK_INT >= 30 && insets != null
+                    && insets.isVisible(WindowInsets.Type.ime()));
+            if (imeVisible == keyboard) return;
+            imeVisible = keyboard;
+            root.removeView(hero);
+            root.addView(hero, keyboard ? 2 : 1, new LinearLayout.LayoutParams(
+                    -1, keyboard ? -2 : 0, keyboard ? 0f : 1f));
+            selectionSubtitle.setVisibility(keyboard ? View.GONE : View.VISIBLE);
+            selectionTitle.setTextSize(TypedValue.COMPLEX_UNIT_PX,
+                    root.getWidth() * (keyboard ? 0.019f : OneLightTokens.TITLE_SIZE_CQW / 100f));
+            railParams.bottomMargin = keyboard ? 0 : Math.round(35f * dp);
+            results.setLayoutParams(railParams);
+        };
+        root.getViewTreeObserver().addOnGlobalLayoutListener(updateKeyboardLayout::run);
+        root.setOnApplyWindowInsetsListener((view, insets) -> {
+            view.post(updateKeyboardLayout);
+            return insets;
+        });
+        root.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            if (right - left != oldRight - oldLeft) {
+                selectionTitle.setTextSize(TypedValue.COMPLEX_UNIT_PX,
+                        (right - left) * (imeVisible ? 0.019f : OneLightTokens.TITLE_SIZE_CQW / 100f));
+            }
+        });
         setContentView(root);
     }
 
     private void updateResults(String query) {
-        resultsList.removeAllViews();
         String q = query.trim().toLowerCase(Locale.ROOT);
-
-        List<View> rows = new ArrayList<>();
-        // Matching games first
-        for (GameEntry g : allGames) {
-            if (q.isEmpty() || g.title.toLowerCase(Locale.ROOT).contains(q)
-                    || g.platform.displayName.toLowerCase(Locale.ROOT).contains(q)) {
-                rows.add(addResultRow(
-                        g.title,
-                        "Game \u00B7 " + g.platform.displayName,
-                        getDrawable(g.platform.iconRes),
-                        () -> LemuroidLauncher.launchGame(this, g, gameStore)
-                ));
+        HomeItem previous = results.getSelectedItem();
+        int index = 0;
+        List<HomeItem> matches = new ArrayList<>();
+        displayedGames = new ArrayList<>();
+        resultsById.clear();
+        for (HomeItem item : catalog) {
+            if (!item.title.toLowerCase(Locale.ROOT).contains(q)
+                    && !(item.kind == HomeItem.Kind.GAME && item.subtitle.toLowerCase(Locale.ROOT).contains(q))) {
+                continue;
             }
+            if (previous != null && previous.id.equals(item.id)) index = matches.size();
+            matches.add(item);
+            resultsById.put(item.id, item);
+            GameEntry game = gamesById.get(item.id);
+            if (game != null) displayedGames.add(game);
         }
-        // Matching apps
-        for (HomeItem app : allApps) {
-            if (q.isEmpty() || app.title.toLowerCase(Locale.ROOT).contains(q)) {
-                Drawable copy = (app.icon != null && app.icon.getConstantState() != null)
-                        ? app.icon.getConstantState().newDrawable(getResources()).mutate()
-                        : app.icon;
-                rows.add(addResultRow(
-                        app.title,
-                        "App",
-                        copy,
-                        () -> launchApp(app)
-                ));
-            }
-        }
-
-        if (rows.isEmpty()) {
-            resultsHeading.setText("No matches");
-            TextView empty = new TextView(this);
-            empty.setText("No installed apps or scanned games match \"" + query.trim() + "\"");
-            empty.setTextAppearance(R.style.TextAppearance_Crispy_HeroSubtitle);
-            resultsList.addView(empty);
-            return;
-        }
-
-        resultsHeading.setText(q.isEmpty()
-                ? "Apps & Games (" + rows.size() + ")"
-                : "Results (" + rows.size() + ")");
-
-        searchInput.setNextFocusDownId(rows.get(0).getId());
-        rows.get(0).setNextFocusUpId(searchInput.getId());
+        results.setFocusable(!matches.isEmpty());
+        results.setItems(matches, index, getString(R.string.crispy_search_hint));
     }
 
-    private View addResultRow(String title, String subtitle, Drawable icon, Runnable onClick) {
-        LinearLayout row = new LinearLayout(this);
-        row.setId(View.generateViewId());
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        CrispyGlassSurface.applyMenuRow(row, this, glassSettings, glassLight);
-        row.setFocusable(true);
-        row.setClickable(true);
-        row.setPadding(Math.round(14f * dp), Math.round(10f * dp), Math.round(14f * dp), Math.round(10f * dp));
-
-        ImageView iv = new ImageView(this);
-        iv.setImageDrawable(icon);
-        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        row.addView(iv, new LinearLayout.LayoutParams(Math.round(28f * dp), Math.round(28f * dp)));
-
-        LinearLayout textCol = new LinearLayout(this);
-        textCol.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        tlp.leftMargin = Math.round(14f * dp);
-
-        TextView t1 = new TextView(this);
-        t1.setText(title);
-        t1.setTextAppearance(R.style.TextAppearance_Crispy_Body);
-        t1.setMaxLines(1);
-        textCol.addView(t1);
-
-        TextView t2 = new TextView(this);
-        t2.setText(subtitle);
-        t2.setTextAppearance(R.style.TextAppearance_Crispy_Caption);
-        t2.setMaxLines(1);
-        textCol.addView(t2);
-
-        row.addView(textCol, tlp);
-        row.setOnClickListener(v -> onClick.run());
-
-        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        rlp.bottomMargin = Math.round(4f * dp);
-        resultsList.addView(row, rlp);
-        return row;
+    private void showSelection(HomeItem item) {
+        selectionTitle.setText(item == null ? "No matches" : item.title);
+        selectionSubtitle.setText(item == null ? "" : item.subtitle);
+        if (item == null) return;
+        int center = Math.min(results.getSelectedIndex(), displayedGames.size() - 1);
+        if (center < 0) return;
+        ArtPreloader.preloadWindow(this, displayedGames, center, 3, (game, key, bitmap) -> {
+            if (isDestroyed() || isFinishing()) return;
+            HomeItem match = resultsById.get(game.id);
+            if (match != null && bitmap != null && match.artworkBitmap != bitmap) {
+                match.artworkBitmap = bitmap;
+                results.notifyArtworkUpdated();
+            }
+        });
     }
 
     private void launchApp(HomeItem app) {

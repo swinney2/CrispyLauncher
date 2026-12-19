@@ -73,11 +73,11 @@ public final class GameContextMenuOverlay {
         showing = true;
 
         FrameLayout scrim = new FrameLayout(activity);
-        scrim.setBackgroundColor(0x80000000);
+        scrim.setBackgroundColor(0xB8000000);
         scrim.setClickable(true);
         scrim.setOnClickListener(v -> dismiss());
 
-        FrameLayout panelHost = new FrameLayout(activity);
+        FrameLayout panelHost = new OneLightPanelLayout(activity);
         CrispyGlassSurface.applyPanel(panelHost, activity, new com.crispy.launcher.settings.SettingsPrefsStore(activity), glassLightSource);
         final float panelRadiusPx = activity.getResources().getDimension(R.dimen.crispy_radius_panel);
         panelHost.setClipToOutline(true);
@@ -99,8 +99,7 @@ public final class GameContextMenuOverlay {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(
-                Math.round(350f * dp), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL | Gravity.TOP);
-        plp.topMargin = Math.round(36f * dp);
+                Math.round(360f * dp), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
         scrim.addView(panelHost, plp);
 
         // Header: console icon + game title + platform subtitle
@@ -131,13 +130,6 @@ public final class GameContextMenuOverlay {
 
         header.addView(titleCol, tlp);
         panel.addView(header);
-
-        View divider = new View(activity);
-        divider.setBackgroundResource(R.color.crispy_color_divider);
-        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, Math.round(1f * dp));
-        dlp.bottomMargin = Math.round(10f * dp);
-        panel.addView(divider, dlp);
 
         List<View> rows = new ArrayList<>();
         View startRow = addActionRow(panel, R.drawable.ic_crispy_play, activity.getString(R.string.crispy_start_game), () -> {
@@ -174,7 +166,9 @@ public final class GameContextMenuOverlay {
                 ? game.platform.glowColor : 0xFFE8EEF7;
         for (View row : rows) {
             row.setBackground(null);
+            row.setAlpha(OneLightTokens.QUIET_ALPHA);
             row.setOnFocusChangeListener((v, hasFocus) -> {
+                v.setAlpha(hasFocus ? 1f : OneLightTokens.QUIET_ALPHA);
                 if (hasFocus) {
                     menuGlow.focusOn(v, OneLightGlowDrawable.Preset.MENU, menuColor);
                 }

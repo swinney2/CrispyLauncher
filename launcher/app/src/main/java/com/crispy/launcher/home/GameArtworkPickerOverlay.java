@@ -135,8 +135,8 @@ public final class GameArtworkPickerOverlay {
         this.glassLightSource = source;
     }
     private final float dp;
-    private final Typeface interRegular;
-    private final Typeface interBold;
+    private final Typeface asapRegular;
+    private final Typeface asapBold;
     private final int colorTextPrimary;
     private final int colorTextSecondary;
 
@@ -186,8 +186,8 @@ public final class GameArtworkPickerOverlay {
         this.backgroundContent = backgroundContent;
         this.callback = callback;
         this.dp = activity.getResources().getDisplayMetrics().density;
-        this.interRegular = activity.getResources().getFont(R.font.inter_regular);
-        this.interBold = activity.getResources().getFont(R.font.inter_bold);
+        this.asapRegular = activity.getResources().getFont(R.font.asap_regular);
+        this.asapBold = activity.getResources().getFont(R.font.asap_bold);
         this.colorTextPrimary = activity.getColor(R.color.crispy_color_text_primary);
         this.colorTextSecondary = activity.getColor(R.color.crispy_color_text_secondary);
     }
@@ -211,14 +211,13 @@ public final class GameArtworkPickerOverlay {
         activeSgdbMatchLabel = "";
 
         FrameLayout scrim = new FrameLayout(activity);
-        scrim.setBackgroundColor(0x44000000);
+        scrim.setBackgroundColor(0xE607080B);
         scrim.setClickable(true);
         scrim.setOnClickListener(v -> dismiss());
 
         LinearLayout panel = new LinearLayout(activity);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setClickable(true);
-        CrispyGlassSurface.applyPanel(panel, activity, new SettingsPrefsStore(activity), glassLightSource);
         int padH = Math.round(20f * dp);
         int padV = Math.round(14f * dp);
         panel.setPadding(padH, padV, padH, padV);
@@ -236,19 +235,18 @@ public final class GameArtworkPickerOverlay {
 
         // Top bar: title + slot label on left, optional [Match] pill + [Card] [Backdrop] tabs on right
         LinearLayout topBar = new LinearLayout(activity);
-        topBar.setOrientation(LinearLayout.HORIZONTAL);
-        topBar.setGravity(Gravity.CENTER_VERTICAL);
+        topBar.setOrientation(LinearLayout.VERTICAL);
+        topBar.setGravity(Gravity.CENTER_HORIZONTAL);
 
         LinearLayout titleCol = new LinearLayout(activity);
         titleCol.setOrientation(LinearLayout.VERTICAL);
+        titleCol.setGravity(Gravity.CENTER_HORIZONTAL);
         LinearLayout.LayoutParams titleColLp = new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        titleColLp.rightMargin = Math.round(16f * dp);
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
 
         TextView titleTv = new TextView(activity);
         titleTv.setText(game.title);
-        titleTv.setTextAppearance(R.style.TextAppearance_Crispy_SectionTitle);
-        titleTv.setTypeface(interBold);
+        titleTv.setTextAppearance(R.style.TextAppearance_Crispy_HeroTitle);
         titleTv.setTextColor(colorTextPrimary);
         titleTv.setMaxLines(1);
         titleTv.setEllipsize(TextUtils.TruncateAt.END);
@@ -256,7 +254,7 @@ public final class GameArtworkPickerOverlay {
 
         slotHintView = new TextView(activity);
         slotHintView.setTextAppearance(R.style.TextAppearance_Crispy_Caption);
-        slotHintView.setTypeface(interRegular);
+        slotHintView.setTypeface(asapRegular);
         slotHintView.setTextColor(colorTextSecondary);
         titleCol.addView(slotHintView);
         topBar.addView(titleCol, titleColLp);
@@ -279,16 +277,18 @@ public final class GameArtworkPickerOverlay {
         tabsRow.addView(tabCard);
         tabsRow.addView(tabBackdrop, tabLp);
         topBar.addView(tabsRow);
-        panel.addView(topBar);
+        panel.addView(topBar, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         // Status line: total choices + focused source + resolution
         statusView = new TextView(activity);
         statusView.setFocusable(false);
         statusView.setTextAppearance(R.style.TextAppearance_Crispy_Caption);
-        statusView.setTypeface(interRegular);
+        statusView.setTypeface(asapRegular);
         statusView.setTextColor(colorTextSecondary);
         statusView.setMaxLines(1);
         statusView.setEllipsize(TextUtils.TruncateAt.END);
+        statusView.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams statusLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         statusLp.topMargin = Math.round(8f * dp);
@@ -298,7 +298,7 @@ public final class GameArtworkPickerOverlay {
         errorView = new TextView(activity);
         errorView.setFocusable(false);
         errorView.setTextAppearance(R.style.TextAppearance_Crispy_Caption);
-        errorView.setTypeface(interRegular);
+        errorView.setTypeface(asapRegular);
         errorView.setTextColor(0xFFF3B37A);
         errorView.setVisibility(View.GONE);
         LinearLayout.LayoutParams errLp = new LinearLayout.LayoutParams(
@@ -331,6 +331,13 @@ public final class GameArtworkPickerOverlay {
         scrollView.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
         int stripPad = Math.round(4f * dp);
         scrollView.setPadding(stripPad, stripPad, stripPad, stripPad);
+        scrollView.addOnLayoutChangeListener((view, left, top, right, bottom,
+                oldLeft, oldTop, oldRight, oldBottom) -> {
+            int viewport = right - left;
+            if (viewport <= 0 || viewport == oldRight - oldLeft) return;
+            int sidePad = Math.round(viewport * 0.38f);
+            stripContainer.setPadding(sidePad, 0, sidePad, 0);
+        });
         LinearLayout.LayoutParams svLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         svLp.topMargin = Math.round(8f * dp);
@@ -379,7 +386,7 @@ public final class GameArtworkPickerOverlay {
         tv.setId(View.generateViewId());
         tv.setFocusable(true);
         tv.setClickable(true);
-        tv.setTypeface(interRegular);
+        tv.setTypeface(asapRegular);
         tv.setTextSize(12f);
         tv.setTextColor(colorTextSecondary);
         CrispyGlassSurface.applyFilterPill(tv, activity, new SettingsPrefsStore(activity), glassLightSource);
@@ -438,7 +445,7 @@ public final class GameArtworkPickerOverlay {
         tv.setText(label);
         tv.setFocusable(true);
         tv.setClickable(true);
-        tv.setTypeface(interRegular);
+        tv.setTypeface(asapRegular);
         tv.setTextSize(14f);
         tv.setTextColor(colorTextSecondary);
         CrispyGlassSurface.applyFilterPill(tv, activity, new SettingsPrefsStore(activity), glassLightSource);
@@ -492,11 +499,11 @@ public final class GameArtworkPickerOverlay {
     private void updateTabStyles() {
         boolean isCard = activeSlot == ArtworkSlot.CARD;
         tabCard.setSelected(isCard);
-        tabCard.setTypeface(isCard ? interBold : interRegular);
+        tabCard.setTypeface(isCard ? asapBold : asapRegular);
         tabCard.setTextColor(isCard ? colorTextPrimary : colorTextSecondary);
 
         tabBackdrop.setSelected(!isCard);
-        tabBackdrop.setTypeface(!isCard ? interBold : interRegular);
+        tabBackdrop.setTypeface(!isCard ? asapBold : asapRegular);
         tabBackdrop.setTextColor(!isCard ? colorTextPrimary : colorTextSecondary);
 
         slotHintView.setText(activity.getString(isCard ? R.string.crispy_art_slot_card : R.string.crispy_art_slot_backdrop));
@@ -796,7 +803,7 @@ public final class GameArtworkPickerOverlay {
         tv.setText(label);
         tv.setFocusable(true);
         tv.setClickable(true);
-        tv.setTypeface(interRegular);
+        tv.setTypeface(asapRegular);
         tv.setTextSize(12f);
         tv.setTextColor(colorTextPrimary);
         CrispyGlassSurface.applyFilterPill(tv, activity, new SettingsPrefsStore(activity), glassLightSource);
@@ -1041,7 +1048,7 @@ public final class GameArtworkPickerOverlay {
 
         TextView label = new TextView(activity);
         label.setText(groupTitle);
-        label.setTypeface(interBold);
+        label.setTypeface(asapBold);
         label.setTextSize(10f);
         label.setTextColor(colorTextSecondary);
         label.setSingleLine(true);
@@ -1180,7 +1187,7 @@ public final class GameArtworkPickerOverlay {
                 ViewGroup.LayoutParams.MATCH_PARENT, Math.round(52f * dp), Gravity.BOTTOM));
 
         TextView titleOverlay = new TextView(activity);
-        titleOverlay.setTypeface(interRegular);
+        titleOverlay.setTypeface(asapRegular);
         titleOverlay.setTextSize(12f);
         titleOverlay.setTextColor(colorTextPrimary);
         titleOverlay.setMaxLines(1);
@@ -1212,7 +1219,7 @@ public final class GameArtworkPickerOverlay {
 
         TextView centerLabel = new TextView(activity);
         centerLabel.setText(label);
-        centerLabel.setTypeface(interBold);
+        centerLabel.setTypeface(asapBold);
         centerLabel.setTextSize(13f);
         centerLabel.setTextColor(colorTextPrimary);
         centerLabel.setGravity(Gravity.CENTER);
@@ -1260,6 +1267,12 @@ public final class GameArtworkPickerOverlay {
             focusRing.setVisibility(hasFocus ? View.VISIBLE : View.INVISIBLE);
             if (hasFocus) {
                 lastFocusedUri.put(activeSlot, focusedKeyFor(handle));
+                v.post(() -> {
+                    if (showing && v.hasFocus()) {
+                        int centered = v.getLeft() + v.getWidth() / 2 - scrollView.getWidth() / 2;
+                        scrollView.smoothScrollTo(Math.max(0, centered), 0);
+                    }
+                });
                 updateStatusLine();
                 int idx = tiles.indexOf(handle);
                 if (idx >= 0 && idx >= tiles.size() - LOAD_AHEAD_TILES

@@ -302,7 +302,6 @@ public final class CrispyHomeController {
                     }
                 });
 
-        romScanOverlay.setGlassLightSource(glassLightSource);
         appContextMenu.setGlassLightSource(glassLightSource);
         gameContextMenu.setGlassLightSource(glassLightSource);
         artworkPicker.setGlassLightSource(glassLightSource);
@@ -1301,12 +1300,30 @@ public final class CrispyHomeController {
         if (launch == null) {
             launch = pm.getLaunchIntentForPackage(item.packageName);
         }
-        if (launch != null) {
+        if (launch == null) {
+            showAppLaunchError(item, R.string.crispy_app_launch_unavailable);
+            return;
+        }
+        try {
             launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             activity.startActivity(launch);
-        } else {
-            Toast.makeText(activity, item.title + " is not installed", Toast.LENGTH_SHORT).show();
+        } catch (android.content.ActivityNotFoundException | SecurityException e) {
+            showAppLaunchError(item, R.string.crispy_app_launch_unavailable);
         }
+    }
+
+    private void showAppLaunchError(HomeItem item, int message) {
+        View previous = activity.getCurrentFocus();
+        android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(activity)
+                .setTitle(activity.getString(R.string.crispy_app_launch_failed, item.title))
+                .setMessage(message)
+                .setPositiveButton(android.R.string.ok, null)
+                .create();
+        dialog.setOnDismissListener(ignored -> {
+            if (previous != null) previous.requestFocus();
+        });
+        dialog.show();
+        dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).requestFocus();
     }
 
     private void launchMediaItem(HomeItem item) {
