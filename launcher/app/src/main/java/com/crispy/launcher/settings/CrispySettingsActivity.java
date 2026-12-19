@@ -522,8 +522,8 @@ public final class CrispySettingsActivity extends Activity {
                             return true;
                         }
                         if (keyCode == KeyEvent.KEYCODE_DPAD_UP || keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
-                            // Lock vertical focus while adjusting so you never drift off the setting.
-                            return true;
+                            exitAdjustMode();
+                            return false;
                         }
                         if (keyCode == KeyEvent.KEYCODE_BACK) {
                             exitAdjustMode();

@@ -304,7 +304,8 @@ public final class BackdropCustomizeOverlay {
                             return true;
                         }
                         if (keyCode == KeyEvent.KEYCODE_DPAD_UP || keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
-                            return true;
+                            exitAdjustMode();
+                            return false;
                         }
                         if (keyCode == KeyEvent.KEYCODE_BACK) {
                             exitAdjustMode();
