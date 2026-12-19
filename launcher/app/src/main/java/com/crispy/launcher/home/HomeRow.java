@@ -4,10 +4,10 @@ package com.crispy.launcher.home;
  * The five canonical Home rows defined in docs/crispy/UI_UX_Implementation_Notes.md.
  */
 public enum HomeRow {
-    CONTINUE_WATCHING("continue_watching", "Continue Watching", "Nothing in Continue Watching yet"),
+    CONTINUE_WATCHING("continue_watching", "Watching", "Nothing in progress yet"),
     APPS("apps", "Apps", "Installed apps"),
     GAMES("games", "Games", "Scan for games to browse consoles"),
-    CONTINUE_PLAYING("continue_playing", "Continue Playing", "Recently played games will appear here"),
+    CONTINUE_PLAYING("continue_playing", "Playing", "Recently played games will appear here"),
     FAVOURITES("favourites", "Favorites", "Pin your favorite apps and games here");
 
     public final String id;

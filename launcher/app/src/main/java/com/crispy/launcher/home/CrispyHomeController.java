@@ -1025,9 +1025,9 @@ public final class CrispyHomeController {
                 if (!carousel.isReorderMode()) {
                     String sub = topNuvio.subtitle;
                     if (sub != null && !sub.isEmpty() && !sub.equalsIgnoreCase("Nuvio")) {
-                        subtitleText = "Continue Watching \u00B7 " + topNuvio.title + " \u00B7 " + sub;
+                        subtitleText = "Watching \u00B7 " + topNuvio.title + " \u00B7 " + sub;
                     } else {
-                        subtitleText = "Continue Watching \u00B7 " + topNuvio.title;
+                        subtitleText = "Watching \u00B7 " + topNuvio.title;
                     }
                 }
                 if (topNuvio.artworkBitmap != null && !topNuvio.artworkBitmap.isRecycled()) {

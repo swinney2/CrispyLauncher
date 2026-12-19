@@ -167,7 +167,7 @@ public final class ContinueWatchingRepository {
         }
         if (sb.length() == 0) {
             if ("com.nuvio.tv".equals(pkg)) return "Nuvio";
-            return "Continue Watching";
+            return "Watching";
         }
         return sb.toString();
     }

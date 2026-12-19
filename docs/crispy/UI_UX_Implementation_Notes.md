@@ -79,7 +79,7 @@ The local filenames match the downloaded project images. Library links are suppl
 
 **Implementation:** Selecting a console opens its library; center item shows count, favourites, last played. Use shared focus/scale behavior, not a separate grid. Console cards must remain monochrome and use the definitive icon sheet.
 
-### 03 — Home — Continue Watching
+### 03 — Home — Watching
 
 [Premium cinematic TV launcher mockup.png](images/Premium%20cinematic%20TV%20launcher%20mockup.png)
 
@@ -87,7 +87,7 @@ The local filenames match the downloaded project images. Library links are suppl
 
 **Implementation:** Use episode-specific images for TV and landscape art for movies. Prefer provider-supplied artwork and verified playback data; use title fallback without a fake progress bar. Resume through supported deep link or launch source app. Never scrape private app data or invent progress.
 
-### 04 — Home — Continue Playing
+### 04 — Home — Playing
 
 [Retro game launcher with Super Metroid.png](images/Retro%20game%20launcher%20with%20Super%20Metroid.png)
 
